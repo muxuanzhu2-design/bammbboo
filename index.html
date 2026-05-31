@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI斗蛐蛐 v0.03</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f0f0e8;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+.container { max-width: 960px; width: 100%; }
+
+h1 {
+  text-align: center;
+  font-size: 36px;
+  color: #5a3e2b;
+  margin-bottom: 30px;
+  letter-spacing: 4px;
+}
+
+/* ---- 输入区 ---- */
+.input-area { display: flex; gap: 20px; margin-bottom: 16px; }
+.input-card {
+  flex: 1;
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  cursor: pointer;
+  transition: box-shadow 0.2s, border-color 0.2s;
+  border: 3px solid transparent;
+  position: relative;
+}
+.input-card:hover { box-shadow: 0 4px 18px rgba(0,0,0,0.1); }
+/* 当前正在编辑的输入卡高亮 */
+.input-card.active {
+  border-color: #c4a882;
+  box-shadow: 0 0 0 4px rgba(196,168,130,0.15);
+}
+.input-card .edit-badge {
+  display: none;
+  position: absolute;
+  top: -12px;
+  right: 16px;
+  background: #c4a882;
+  color: #fff;
+  font-size: 12px;
+  padding: 3px 12px;
+  border-radius: 10px;
+  letter-spacing: 1px;
+}
+.input-card.active .edit-badge { display: block; }
+.input-card label {
+  display: block;
+  font-size: 14px;
+  color: #999;
+  margin-bottom: 8px;
+}
+.input-card input {
+  width: 100%;
+  border: 2px solid #e8e4dd;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.2s;
+  background: #fafaf8;
+}
+.input-card input:focus { border-color: #c4a882; }
+
+/* ---- 已选标签展示（每个输入卡下方） ---- */
+.selected-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 0;
+}
+.selected-tags:empty { display: none; }
+.selected-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.selected-tag .remove-tag {
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.5;
+}
+.selected-tag .remove-tag:hover { opacity: 1; }
+/* 按类别着色 */
+.selected-tag.cat-MBTI       { background: #e8f4fd; color: #2471a3; }
+.selected-tag.cat-互联网梗   { background: #fef5e7; color: #b8730a; }
+.selected-tag.cat-性格       { background: #f3eef8; color: #7d3c98; }
+.selected-tag.cat-战斗风格   { background: #fdecec; color: #b03a2e; }
+
+/* ---- 标签库面板 ---- */
+.tag-library {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  margin-bottom: 24px;
+}
+.tag-library h3 {
+  font-size: 16px;
+  color: #5a3e2b;
+  margin-bottom: 16px;
+  letter-spacing: 2px;
+}
+.tag-category { margin-bottom: 12px; }
+.tag-category:last-child { margin-bottom: 0; }
+/* 可折叠分类标题 */
+.tag-cat-header {
+  font-size: 14px;
+  font-weight: bold;
+  color: #888;
+  margin-bottom: 8px;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tag-cat-header .arrow {
+  display: inline-block;
+  transition: transform 0.2s;
+  font-size: 10px;
+}
+.tag-cat-header.collapsed .arrow { transform: rotate(-90deg); }
+.tag-cat-body { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-cat-header.collapsed + .tag-cat-body { display: none; }
+
+/* 标签按钮 */
+.tag-chip {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  border: 2px solid #e8e4dd;
+  background: #fafaf8;
+  transition: all 0.15s;
+  user-select: none;
+}
+.tag-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+/* 标签被选中时的高亮（按类别着色边框） */
+.tag-chip.selected { border-color: #c4a882; background: #fef9f0; }
+/* 类别小圆点 */
+.tag-chip .cat-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}
+.cat-dot-MBTI       { background: #3498db; }
+.cat-dot-互联网梗   { background: #f39c12; }
+.cat-dot-性格       { background: #9b59b6; }
+.cat-dot-战斗风格   { background: #e74c3c; }
+
+.btn-wrap { text-align: center; margin-bottom: 30px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn {
+  background: #c4a882;
+  color: #fff;
+  border: none;
+  padding: 14px 48px;
+  font-size: 18px;
+  border-radius: 12px;
+  cursor: pointer;
+  letter-spacing: 2px;
+  transition: background 0.2s;
+}
+.btn:hover { background: #b8936e; }
+.btn:disabled { background: #ccc; cursor: not-allowed; }
+.btn.pvp-btn { background: #ddd; color: #999; cursor: not-allowed; font-size: 16px; padding: 14px 32px; }
+.btn.pvp-btn:hover { background: #ddd; }
+
+/* ---- 回合信息 ---- */
+.round-info { display: none; text-align: center; margin-bottom: 20px; font-size: 20px; font-weight: bold; color: #5a3e2b; letter-spacing: 2px; }
+.round-info.show { display: block; }
+.round-info .round-num { color: #c4a882; font-size: 26px; }
+
+/* Battle Arena */
+.arena { display: none; }
+.arena.show { display: block; }
+.battlefield { display: flex; gap: 24px; align-items: start; margin-bottom: 24px; }
+.vs-badge { font-size: 28px; font-weight: bold; color: #c4a882; align-self: center; flex-shrink: 0; }
+
+/* Character Card */
+.card {
+  flex: 1; background: #fff; border-radius: 16px; padding: 24px;
+  box-shadow: 0 2px 16px rgba(0,0,0,0.08); position: relative; overflow: hidden; transition: opacity 0.3s;
+}
+.card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; }
+.card.red::before  { background: linear-gradient(90deg, #e74c3c, #f39c12); }
+.card.blue::before { background: linear-gradient(90deg, #3498db, #2ecc71); }
+.card .name { font-size: 22px; font-weight: bold; color: #333; margin: 8px 0 12px; }
+.card .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.card .stat { background: #f9f7f4; border-radius: 8px; padding: 10px 14px; }
+.card .stat .label { font-size: 12px; color: #aaa; }
+.card .stat .value { font-size: 18px; font-weight: bold; color: #555; }
+.card .traits { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.card .trait {
+  background: #fef9f0; color: #b8860b; border: 1px solid #f0d89c;
+  border-radius: 20px; padding: 4px 12px; font-size: 13px;
+}
+/* 角色卡上的标签 */
+.card .card-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.card .card-tag {
+  font-size: 11px; padding: 3px 10px; border-radius: 12px;
+  letter-spacing: 1px; font-weight: bold;
+}
+.card .card-tag.cat-MBTI       { background: #e8f4fd; color: #2471a3; }
+.card .card-tag.cat-互联网梗   { background: #fef5e7; color: #b8730a; }
+.card .card-tag.cat-性格       { background: #f3eef8; color: #7d3c98; }
+.card .card-tag.cat-战斗风格   { background: #fdecec; color: #b03a2e; }
+
+/* ---- HP 进度条 ---- */
+.hp-bar-wrap { margin-top: 6px; }
+.hp-bar-outer { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+.hp-bar-inner { height: 100%; border-radius: 4px; transition: width 0.4s, background 0.4s; }
+.hp-bar-inner.high  { background: #2ecc71; }
+.hp-bar-inner.mid   { background: #f39c12; }
+.hp-bar-inner.low   { background: #e74c3c; }
+
+/* ---- 行动选项区 ---- */
+.actions-area { display: none; margin-bottom: 24px; }
+.actions-area.show { display: block; }
+.actions-area h4 { font-size: 16px; color: #5a3e2b; margin-bottom: 14px; letter-spacing: 2px; text-align: center; }
+.actions-grid { display: flex; gap: 14px; }
+.action-btn {
+  flex: 1; background: #fff; border: 2px solid #e8e4dd; border-radius: 14px;
+  padding: 18px 16px; cursor: pointer; text-align: left; transition: all 0.2s;
+  position: relative; overflow: hidden;
+}
+.action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+.action-btn:active { transform: translateY(0); }
+.action-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.action-btn::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 5px; }
+.action-btn.risk-low::before    { background: #2ecc71; }
+.action-btn.risk-mid::before    { background: #f39c12; }
+.action-btn.risk-high::before   { background: #e74c3c; }
+.action-btn.risk-extreme::before { background: #8e44ad; }
+.action-btn .act-emoji { font-size: 24px; margin-bottom: 6px; display: block; }
+.action-btn .act-name  { font-size: 17px; font-weight: bold; color: #333; margin-bottom: 4px; }
+.action-btn .act-risk  { font-size: 12px; margin-bottom: 6px; }
+.risk-low    { color: #2ecc71; }
+.risk-mid    { color: #f39c12; }
+.risk-high   { color: #e74c3c; }
+.risk-extreme { color: #8e44ad; }
+.action-btn .act-desc  { font-size: 13px; color: #999; line-height: 1.5; }
+
+/* ---- 技能来源小标签 ---- */
+.action-btn .act-source {
+  display: inline-block;
+  font-size: 11px;
+  color: #c4a882;
+  background: #fef9f0;
+  padding: 1px 8px;
+  border-radius: 8px;
+  margin-top: 4px;
+}
+
+/* Battle Log */
+.log-panel {
+  background: #fff; border-radius: 16px; padding: 20px 24px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 24px;
+}
+.log-panel h3 { font-size: 16px; color: #888; margin-bottom: 12px; letter-spacing: 2px; }
+.log-entry { padding: 10px 0; border-bottom: 1px solid #f5f5f5; font-size: 14px; color: #666; line-height: 1.8; }
+.log-entry:last-child { border-bottom: none; }
+.log-entry .round-title { font-weight: bold; color: #5a3e2b; margin-bottom: 4px; }
+.log-entry .hit { color: #e74c3c; }
+.log-entry .def { color: #3498db; }
+.log-entry .crit { color: #f39c12; font-weight: bold; }
+.log-entry .heal { color: #2ecc71; }
+.log-entry .warn { color: #8e44ad; }
+
+/* Result */
+.result {
+  display: none; text-align: center; padding: 24px; border-radius: 16px;
+  font-size: 22px; font-weight: bold; letter-spacing: 3px; margin-bottom: 16px;
+}
+.result.show { display: block; }
+.result.win  { background: #fef9f0; color: #b8860b; }
+.result.lose { background: #fdf2f2; color: #c0392b; }
+.result.draw { background: #f5f5f5; color: #777; }
+.dead { opacity: 0.5; }
+
+@media (max-width: 640px) {
+  .actions-grid { flex-direction: column; }
+  .battlefield { flex-direction: column; align-items: center; }
+  .input-area { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AI 斗蛐蛐 v0.03</h1>
+
+  <!-- 输入区 -->
+  <div class="input-area">
+    <div class="input-card active" id="inputCardA" onclick="setActiveTarget('a')">
+      <span class="edit-badge">当前编辑</span>
+      <label>🔴 红方人设关键词</label>
+      <input id="p1Input" placeholder="例如：火龙、暗影刺客、雷电法师……" onfocus="setActiveTarget('a')">
+      <div class="selected-tags" id="selectedTagsA"></div>
+    </div>
+    <div class="input-card" id="inputCardB" onclick="setActiveTarget('b')">
+      <span class="edit-badge">当前编辑</span>
+      <label>🔵 蓝方人设关键词</label>
+      <input id="p2Input" placeholder="例如：冰霜巨人、圣光骑士、剧毒蜘蛛……" onfocus="setActiveTarget('b')">
+      <div class="selected-tags" id="selectedTagsB"></div>
+    </div>
+  </div>
+
+  <!-- 标签库 -->
+  <div class="tag-library" id="tagLibrary">
+    <h3>🏷️ 创作者预置标签（点击添加到当前编辑角色）</h3>
+    <div id="tagCategories"></div>
+  </div>
+
+  <!-- 按钮 -->
+  <div class="btn-wrap">
+    <button class="btn" id="startBtn" onclick="startBattle()">开始斗蛐蛐</button>
+    <button class="btn pvp-btn" disabled>双人对战模式：开发中</button>
+  </div>
+
+  <!-- 战场（初始隐藏） -->
+  <div class="arena" id="arena">
+    <div class="round-info" id="roundInfo"></div>
+    <div class="battlefield" id="battlefield"></div>
+    <div class="actions-area" id="actionsArea">
+      <h4>🎯 选择行动</h4>
+      <div class="actions-grid" id="actionsGrid"></div>
+    </div>
+    <div class="log-panel" id="logPanel"></div>
+    <div class="result" id="result"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// 工具函数
+// ═══════════════════════════════════════════
+
+function simpleHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) - h) + str.charCodeAt(i);
+    h |= 0;
+  }
+  return Math.abs(h);
+}
+
+// ═══════════════════════════════════════════
+// 关键词词典
+// ═══════════════════════════════════════════
+const KEYWORDS = {
+  '龙':  { hp:15, atk:6, def:2, names:['龙','鳞','啸','炎','苍','渊'], traits:['龙裔','龙息','鳞甲'] },
+  '火':  { hp:2,  atk:8, def:0, names:['焰','灼','焚','烬','烈','炎'], traits:['烈焰','灼烧','灰烬'] },
+  '冰':  { hp:5,  atk:1, def:5, names:['霜','寒','凛','凝','雪','晶'], traits:['冰霜','冻结','极寒'] },
+  '暗':  { hp:0,  atk:6, def:1, names:['影','冥','黯','渊','夜','寂'], traits:['暗影','潜行','凋零'] },
+  '光':  { hp:8,  atk:0, def:4, names:['圣','辉','耀','曦','冕','宸'], traits:['圣光','净化','庇护'] },
+  '雷':  { hp:2,  atk:7, def:1, names:['霆','雳','雷','鸣','轰','闪'], traits:['雷霆','麻痹','电击'] },
+  '毒':  { hp:0,  atk:3, def:1, names:['毒','噬','腐','瘟','瘴','蚀'], traits:['剧毒','腐蚀','瘟疫'] },
+  '风':  { hp:3,  atk:3, def:2, names:['风','飘','疾','岚','羽','翔'], traits:['疾风','闪避','风暴'] },
+  '岩':  { hp:12, atk:1, def:6, names:['岩','磊','磐','岗','岳','坚'], traits:['岩铠','坚韧','地震'] },
+  '水':  { hp:6,  atk:2, def:3, names:['涛','澜','渊','澈','汐','涌'], traits:['水流','潮汐','溺毙'] },
+  '血':  { hp:4,  atk:4, def:1, names:['血','猩','赤','噬','殇','戮'], traits:['嗜血','狂暴','血祭'] },
+  '钢':  { hp:8,  atk:2, def:5, names:['钢','铁','锋','刃','铸','铠'], traits:['钢铁','锋刃','铁壁'] },
+  '鬼':  { hp:-3, atk:5, def:0, names:['鬼','魅','魇','魂','幽','怨'], traits:['鬼魅','恐惧','魂噬'] },
+  '兽':  { hp:10, atk:4, def:2, names:['兽','猛','狂','蛮','爪','牙'], traits:['野兽','狂怒','利爪'] },
+  '魔':  { hp:5,  atk:5, def:2, names:['魔','邪','煞','凶','戾','咒'], traits:['魔化','诅咒','邪恶'] },
+  '机':  { hp:6,  atk:3, def:4, names:['械','芯','炮','甲','械','轮'], traits:['机械','炮击','装甲'] },
+  '剑':  { hp:2,  atk:5, def:2, names:['剑','斩','锋','芒','刃','锐'], traits:['剑术','斩击','锋刃'] },
+  '盾':  { hp:8,  atk:-2, def:8, names:['盾','壁','御','守','卫','坚'], traits:['守护','铁壁','盾击'] },
+  '刺':  { hp:-2, atk:8, def:-2, names:['刺','刃','影','潜','锋','疾'], traits:['刺杀','暴击','潜行'] },
+  '医':  { hp:10, atk:-3, def:2, names:['愈','疗','仁','慈','药','苏'], traits:['治愈','再生','净化'] },
+  '法':  { hp:-3, atk:5, def:2, names:['法','术','咒','符','灵','奥'], traits:['法术','奥术','咒语'] },
+};
+
+// ═══════════════════════════════════════════
+// 标签库：每个标签 = hiddenPrompt + statModifiers + skillHints + battleStyle
+// 玩家看到的是 label，系统内部使用其余字段
+// ═══════════════════════════════════════════
+const TAG_LIBRARY = [
+  // ===== MBTI 性格类型（轻标签） =====
+  {
+    id:'infp', label:'INFP', category:'MBTI',
+    hiddenPrompt:'调停者型人格。理想主义者，内心世界丰富，对他人情感高度敏感，富有创造力和同理心。倾向用理解和智慧化解冲突，而非正面硬碰。',
+    statModifiers:{hp:2, atk:-1, def:3},
+    skillHints:['深度洞察','温柔化解'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'intj', label:'INTJ', category:'MBTI',
+    hiddenPrompt:'建筑师型人格。战略思维者，擅长长远规划和系统性分析。冷静理性，对效率有极致追求，行动前已在脑中推演过多种可能。',
+    statModifiers:{hp:1, atk:3, def:1},
+    skillHints:['逻辑推演','冷静狙击'],
+    battleStyle:'balanced',
+  },
+  {
+    id:'enfp', label:'ENFP', category:'MBTI',
+    hiddenPrompt:'竞选者型人格。热情洋溢，充满能量和想象力。善于即兴发挥，能在混乱中找到创造性的解决方案。感染力极强，但偶尔过于冲动。',
+    statModifiers:{hp:3, atk:2, def:-1},
+    skillHints:['即兴发挥','热情感染'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'entp', label:'ENTP', category:'MBTI',
+    hiddenPrompt:'辩论家型人格。思维敏捷，善于发现逻辑漏洞并展开精彩反驳。享受智力上的博弈和较量，越是高压越能激发创意。',
+    statModifiers:{hp:1, atk:2, def:1},
+    skillHints:['辩论连击','即兴发挥'],
+    battleStyle:'tricky',
+  },
+  {
+    id:'istj', label:'ISTJ', category:'MBTI',
+    hiddenPrompt:'物流师型人格。严谨务实，重视规则和秩序。不追求花哨的技巧，只相信经过验证的可靠方法。防守滴水不漏，进攻步步为营。',
+    statModifiers:{hp:3, atk:0, def:3},
+    skillHints:['稳扎稳打','铁壁防守'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'estp', label:'ESTP', category:'MBTI',
+    hiddenPrompt:'企业家型人格。行动派，喜欢冒险和即时反馈。反应速度极快，善于抓住转瞬即逝的机会。不太考虑长远后果，但临场应变能力超群。',
+    statModifiers:{hp:2, atk:3, def:-2},
+    skillHints:['速攻突刺','冒险一击'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'infj', label:'INFJ', category:'MBTI',
+    hiddenPrompt:'提倡者型人格。深邃而神秘，拥有强大的直觉和对人性的深刻理解。行事安静但坚决，用最小的代价达成目标。',
+    statModifiers:{hp:2, atk:1, def:2},
+    skillHints:['深度洞察','温柔化解'],
+    battleStyle:'balanced',
+  },
+  {
+    id:'entj', label:'ENTJ', category:'MBTI',
+    hiddenPrompt:'指挥官型人格。天生的领导者，果断高效，对目标有强烈的驱动力。在战场上如同下棋，每一步都是为了最终的胜利。',
+    statModifiers:{hp:2, atk:4, def:-1},
+    skillHints:['战略指挥','逻辑推演'],
+    battleStyle:'aggressive',
+  },
+
+  // ===== 互联网梗（中重标签） =====
+  {
+    id:'maodie', label:'耄耋', category:'互联网梗',
+    hiddenPrompt:'【重要：此标签不是指老年人】在中文互联网语境中，"耄耋"是一只网红猫的名字（又称"鳌拜"），因其表情呆萌、毛茸茸的外貌走红。它代表的是一种佛系、与世无争、可爱呆萌、偶尔傲娇的猫猫形象。角色应体现猫的灵动、慵懒、柔软特质，而非年迈衰老。战斗风格以柔克刚，看似懒散实则精准。',
+    statModifiers:{hp:2, atk:-2, def:5},
+    skillHints:['猫猫拳','躺平防御'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'juejuezi', label:'绝绝子', category:'互联网梗',
+    hiddenPrompt:'网络流行语，形容某事物"绝了""太绝了"。代表一种极度自信、张扬、炫技的风格。角色相信自己的实力超群，喜欢用华丽的方式碾压对手。',
+    statModifiers:{hp:1, atk:5, def:-3},
+    skillHints:['绝杀一击','炫技连招'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'tangping', label:'躺平', category:'互联网梗',
+    hiddenPrompt:'网络流行语"躺平"，指代一种低欲望、不抗争、随遇而安的生活态度。在战斗中表现为以不变应万变，用最小的能量消耗换取最大的生存空间。看似消极，实则是一种极致的防御哲学。',
+    statModifiers:{hp:6, atk:-3, def:4},
+    skillHints:['躺平防御','摆烂反击'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'neijuan', label:'内卷', category:'互联网梗',
+    hiddenPrompt:'网络流行语"内卷"，指过度竞争、拼命内耗。在战斗中表现为不惜一切代价疯狂输出，宁可自己受损也要压倒对手。典型的"卷王"心态。',
+    statModifiers:{hp:-3, atk:6, def:-2},
+    skillHints:['内卷冲锋','熬夜爆肝'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'bailan', label:'摆烂', category:'互联网梗',
+    hiddenPrompt:'网络流行语"摆烂"，指破罐子破摔、放弃努力的态度。在战斗中表现为一种无所谓的态度，反而因为毫无心理负担而发挥出意外的韧性。不按常理出牌。',
+    statModifiers:{hp:4, atk:-2, def:3},
+    skillHints:['摆烂防御','随缘一击'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'shekong', label:'社恐', category:'互联网梗',
+    hiddenPrompt:'网络流行语"社恐"（社交恐惧），指不擅长社交、喜欢独处的人群。在战斗中表现为回避正面冲突、擅长暗中行动和出其不意的攻击。低调但危险。',
+    statModifiers:{hp:1, atk:2, def:0},
+    skillHints:['社恐隐身','暗中观察'],
+    battleStyle:'tricky',
+  },
+
+  // ===== 性格（轻标签） =====
+  {
+    id:'zuidu', label:'嘴毒', category:'性格',
+    hiddenPrompt:'说话犀利刻薄，一针见血。虽然有时令人不快，但往往直指问题核心。在战斗中善于用心理战术打击对手士气，言语本身就是武器。',
+    statModifiers:{hp:0, atk:3, def:-1},
+    skillHints:['毒舌打击','言语暴击'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'wenrou', label:'温柔', category:'性格',
+    hiddenPrompt:'性格温和善良，以柔克刚。不喜争斗但并非软弱，用包容和理解化解敌意。在战斗中优先考虑自保和减少伤害，擅长治愈和防守。',
+    statModifiers:{hp:4, atk:-2, def:2},
+    skillHints:['温柔化解','治愈之光'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'aojiao', label:'傲娇', category:'性格',
+    hiddenPrompt:'表面高傲冷淡，内心却柔软敏感。口是心非，明明在意却装作不在乎。在战斗中擅长出其不意的反击，越是嘴硬越是能打出漂亮的操作。',
+    statModifiers:{hp:2, atk:2, def:0},
+    skillHints:['傲娇反击','口是心非'],
+    battleStyle:'tricky',
+  },
+  {
+    id:'fuhei', label:'腹黑', category:'性格',
+    hiddenPrompt:'表面温和无害，实则城府极深。善于隐藏真实意图，在对手放松警惕时给予致命一击。微笑之下暗藏杀机。',
+    statModifiers:{hp:1, atk:3, def:0},
+    skillHints:['腹黑算计','笑里藏刀'],
+    battleStyle:'tricky',
+  },
+  {
+    id:'rexue', label:'热血', category:'性格',
+    hiddenPrompt:'充满激情和正义感，永不言弃。越是逆境越能激发斗志，相信只要不放弃就一定有转机。进攻欲望强烈，防御靠的是意志力而非技巧。',
+    statModifiers:{hp:5, atk:2, def:-2},
+    skillHints:['热血冲锋','不屈意志'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'lengjing', label:'冷静', category:'性格',
+    hiddenPrompt:'沉着冷静，泰山崩于前而色不变。在任何情况下都能保持理性思考和精准判断。不浪费一丝力气，每一击都经过精密计算。',
+    statModifiers:{hp:1, atk:1, def:3},
+    skillHints:['冷静狙击','精准计算'],
+    battleStyle:'balanced',
+  },
+
+  // ===== 战斗风格（重标签，直接影响战力） =====
+  {
+    id:'baokuan', label:'狂暴战', category:'战斗风格',
+    hiddenPrompt:'放弃一切防御，将全部力量倾注于进攻。信奉"最好的防御就是进攻"，以压倒性的火力在最短时间内结束战斗。高风险高回报。',
+    statModifiers:{hp:3, atk:7, def:-4},
+    skillHints:['狂暴连斩','嗜血猛攻'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'fangfan', label:'防反流', category:'战斗风格',
+    hiddenPrompt:'以防守反击为核心战术。耐心等待对手露出破绽，在格挡攻击的瞬间予以精准反击。不动如山，动如雷霆。',
+    statModifiers:{hp:4, atk:-2, def:6},
+    skillHints:['防反架招','以静制动'],
+    battleStyle:'defensive',
+  },
+  {
+    id:'sugong', label:'速攻流', category:'战斗风格',
+    hiddenPrompt:'以速度为绝对优势。在对手还没反应过来之前就完成多段攻击。舍弃部分威力和防御来换取出手速度和连击次数。',
+    statModifiers:{hp:-2, atk:6, def:-3},
+    skillHints:['速攻突刺','闪电连击'],
+    battleStyle:'aggressive',
+  },
+  {
+    id:'kongzhi', label:'控制流', category:'战斗风格',
+    hiddenPrompt:'不以直接伤害为目标，而是通过控制和压制来逐步蚕食对手的反抗能力。每一步都在计算之中，让对手有力使不出。',
+    statModifiers:{hp:1, atk:2, def:3},
+    skillHints:['控制束缚','战术压制'],
+    battleStyle:'tricky',
+  },
+  {
+    id:'junheng', label:'均衡流', category:'战斗风格',
+    hiddenPrompt:'不走极端，攻守兼备。没有明显的短板，能根据对手的特点灵活调整战术。稳中求胜，是最朴实但可靠的战斗风格。',
+    statModifiers:{hp:3, atk:2, def:2},
+    skillHints:['均衡打击','稳扎稳打'],
+    battleStyle:'balanced',
+  },
+];
+
+// ═══════════════════════════════════════════
+// 伤害公式模板：技能只需指定 formula 类型即可复用
+// ═══════════════════════════════════════════
+const FORMULAS = {
+  // 标准攻击：稳定伤害
+  standard: function(atk, def) {
+    return Math.max(1, atk + Math.floor(Math.random() * 6) - def);
+  },
+  // 重击：高伤害 + 概率失误
+  heavy: function(atk, def) {
+    const raw = Math.floor(atk * 1.5 + Math.floor(Math.random() * 9) - def * 0.5);
+    if (Math.random() < 0.25) {
+      return { value: Math.max(1, Math.floor(raw * 0.6)), mishap: true };
+    }
+    return { value: Math.max(1, raw), mishap: false };
+  },
+  // 精准：部分无视防御 + 概率暴击
+  precise: function(atk, def) {
+    const base = Math.floor(atk * 0.9 + Math.floor(Math.random() * 9) - def * 0.3);
+    if (Math.random() < 0.12) {
+      return { value: Math.max(1, Math.floor(base * 1.6)), crit: true };
+    }
+    return { value: Math.max(1, base), crit: false };
+  },
+  // 狂暴：极高伤害 + 概率脱力 + 反噬自己
+  berserk: function(atk, def) {
+    const raw = Math.floor(atk * 2.0 + Math.floor(Math.random() * 11) - def * 0.3);
+    if (Math.random() < 0.15) {
+      return { value: Math.max(1, Math.floor(raw * 0.5)), mishap: true };
+    }
+    return { value: Math.max(1, raw), mishap: false };
+  },
+  // 速攻：快速多段 + 概率双重打击
+  speed: function(atk, def) {
+    const base = Math.floor(atk * 0.8 + Math.floor(Math.random() * 8) - def * 0.2);
+    if (Math.random() < 0.15) {
+      return { value: Math.max(1, Math.floor(base * 1.9)), crit: true };
+    }
+    return { value: Math.max(1, base), crit: false };
+  },
+  // 防反：中等伤害（防反技能同时给 blocking，由 grantsBlocking 控制）
+  counter: function(atk, def) {
+    return Math.max(1, Math.floor(atk * 0.75 + Math.floor(Math.random() * 7) - def * 0.5));
+  },
+  // 治疗
+  heal: function(atk, def) {
+    return Math.floor(def * 0.6 + Math.floor(Math.random() * 6));
+  },
+};
+
+// ═══════════════════════════════════════════
+// 技能定义：每个技能名映射到一个 formula 类型
+// 格式：{emoji, risk, riskClass, desc, formula, isHeal, grantsBlocking}
+// ═══════════════════════════════════════════
+const SKILL_DEFS = {
+  // -- MBTI 相关 --
+  '深度洞察': ['🔍','低','risk-low', '用敏锐直觉洞察对手破绽，精准出手', 'precise',false,false],
+  '逻辑推演': ['🧠','中','risk-mid',  '冷静推演战场局势，找到最优攻击路径', 'standard',false,false],
+  '即兴发挥': ['✨','高','risk-high', '灵光一现的创造性攻击，不拘泥于招式', 'berserk',false,false],
+  '热情感染': ['🌟','中','risk-mid',  '用充沛的能量和热情击溃对手心理防线', 'heavy',false,false],
+  '辩论连击': ['🗣️','中','risk-mid',  '用无可辩驳的逻辑展开连续攻势', 'heavy',false,false],
+  '稳扎稳打': ['🛡️','低','risk-low',  '不贪功不冒进，每一次出手都稳健可靠', 'standard',false,false],
+  '铁壁防守': ['🏰','低','risk-low',  '构筑坚固防线，在防守中恢复状态', 'heal',true,false],
+  '速攻突刺': ['⚡','中','risk-mid',  '以极快速度发动的突刺，让对手措手不及', 'speed',false,false],
+  '冒险一击': ['🎲','高','risk-high','孤注一掷的大胆攻击，成败在此一举', 'heavy',false,false],
+  '战略指挥': ['📋','高','risk-high','从战略高度规划每一步，以势压人', 'heavy',false,false],
+  // -- 互联网梗相关 --
+  '绝杀一击': ['💀','高','risk-high','华丽到极致的一击，不成功便成仁', 'heavy',false,false],
+  '炫技连招': ['💫','中','risk-mid', '眼花缭乱的技术连招，观赏性拉满', 'speed',false,false],
+  '猫猫拳':   ['🐱','低','risk-low', '用柔软肉球施展的精准连击，看似可爱实则犀利', 'precise',false,false],
+  '躺平防御': ['🛋️','低','risk-low', '完全放松身体，以躺平之姿化解伤害并恢复生命', 'heal',true,false],
+  '摆烂反击': ['🙃','中','risk-mid', '看似破罐破摔，实则暗藏反击的妙招', 'counter',false,true],
+  '内卷冲锋': ['📚','极高','risk-extreme','不惜一切代价的疯狂输出，击杀对手也损耗自身', 'berserk',false,false],
+  '熬夜爆肝': ['🌙','极高','risk-extreme','无视身体极限的连续猛攻，以健康为代价', 'berserk',false,false],
+  '摆烂防御': ['😴','低','risk-low', '彻底放弃挣扎的防御姿态，意外地稳固', 'heal',true,false],
+  '随缘一击': ['🍃','低','risk-low', '不强求结果的一击，随缘但自然流畅', 'standard',false,false],
+  '社恐隐身': ['🫥','低','risk-low', '降低存在感来规避伤害，在暗处恢复状态', 'heal',true,false],
+  '暗中观察': ['👁️','中','risk-mid', '在隐匿中仔细观察后发动的精准打击', 'precise',false,false],
+  // -- 性格相关 --
+  '毒舌打击': ['💬','中','risk-mid', '犀利的言辞直击痛点，杀伤力不亚于物理攻击', 'precise',false,false],
+  '言语暴击': ['🗯️','高','risk-high','一句封喉的心理暴击，让人怀疑人生', 'heavy',false,false],
+  '温柔化解': ['🌸','低','risk-low', '用温柔的力量化解攻击，同时疗愈自身', 'heal',true,false],
+  '治愈之光': ['💚','低','risk-low', '散发温暖的治愈能量，恢复大量生命', 'heal',true,false],
+  '傲娇反击': ['😤','中','risk-mid', '嘴上说着不要，身体却很诚实地打出漂亮反击', 'counter',false,true],
+  '口是心非': ['🤥','中','risk-mid', '用假动作迷惑对手后突然变招', 'speed',false,false],
+  '腹黑算计': ['😈','中','risk-mid', '精心策划的暗算，对手直到最后才察觉', 'precise',false,false],
+  '笑里藏刀': ['😊','高','risk-high','微笑中突然爆发的致命一击', 'heavy',false,false],
+  '热血冲锋': ['🔥','高','risk-high','凭着一腔热血发起的无畏冲锋，不顾自身安危', 'berserk',false,false],
+  '不屈意志': ['💪','低','risk-low', '在绝境中爆发的求生欲，大幅恢复状态', 'heal',true,false],
+  '冷静狙击': ['🎯','中','risk-mid', '屏息凝神，在最精确的时机射出致命一枪', 'precise',false,false],
+  '精准计算': ['📐','中','risk-mid', '经过周密计算的最优化攻击方案', 'precise',false,false],
+  // -- 战斗风格相关 --
+  '狂暴连斩': ['⛓️','极高','risk-extreme','疯狂的连续斩击，每一刀都倾尽全力，自身也承受反伤', 'berserk',false,false],
+  '嗜血猛攻': ['🩸','极高','risk-extreme','越是受伤越兴奋的嗜血攻击，完全不顾防御', 'berserk',false,false],
+  '防反架招': ['🔄','中','risk-mid', '架开对手攻击的同时予以精准反击，进入防御姿态', 'counter',false,true],
+  '以静制动': ['🧘','中','risk-mid', '以不变应万变，在后发中寻找制胜时机', 'counter',false,true],
+  '闪电连击': ['⚡','中','risk-mid', '快到看不清的多段连击，速度即是力量', 'speed',false,false],
+  '控制束缚': ['🔗','中','risk-mid', '限制对手行动的战术技能，逐步蚕食对手空间', 'standard',false,false],
+  '战术压制': ['🎖️','高','risk-high','用严密的战术体系全面压制对手', 'heavy',false,false],
+  '均衡打击': ['⚖️','低','risk-low', '攻守兼备的标准战法，稳定而可靠', 'standard',false,false],
+};
+
+// ═══════════════════════════════════════════
+// 通用行动（当角色没有 skillHints 时的备选）
+// ═══════════════════════════════════════════
+const GENERIC_ACTIONS = [
+  {
+    id:'normal', name:'普通攻击', emoji:'⚔️', risk:'低', riskClass:'risk-low',
+    desc:'稳定输出，造成标准伤害', isHeal:false, isSkill:false,
+    _formula:'standard',
+  },
+  {
+    id:'heavy', name:'全力重击', emoji:'💥', risk:'高', riskClass:'risk-high',
+    desc:'蓄力猛击，伤害更高但有概率失误', isHeal:false, isSkill:false,
+    _formula:'heavy',
+  },
+  {
+    id:'defend', name:'防御回复', emoji:'🛡️', risk:'低', riskClass:'risk-low',
+    desc:'进入防御姿态，恢复少量生命并减伤', isHeal:true, isSkill:false,
+    _formula:'heal',
+  },
+  {
+    id:'berserk', name:'狂暴攻击', emoji:'🔥', risk:'极高', riskClass:'risk-extreme',
+    desc:'舍弃防御全力猛攻，自身也会受到反伤', isHeal:false, isSkill:false,
+    _formula:'berserk',
+  },
+  {
+    id:'precise', name:'精准打击', emoji:'🎯', risk:'中', riskClass:'risk-mid',
+    desc:'瞄准弱点出手，部分无视对方防御', isHeal:false, isSkill:false,
+    _formula:'precise',
+  },
+];
+
+// ---- 给通用行动补充 getDamage / getHeal / getSelfDamage ----
+(function initGenericActions() {
+  GENERIC_ACTIONS.forEach(a => {
+    if (a.isHeal) {
+      a.getHeal = function(def) { return FORMULAS.heal(null, def); };
+    } else {
+      a.getDamage = function(atk, def) { return FORMULAS[a._formula](atk, def); };
+      if (a._formula === 'berserk') {
+        a.getSelfDamage = function(maxHp) { return Math.floor(maxHp * (0.08 + Math.random() * 0.08)); };
+      }
+    }
+  });
+})();
+
+// ═══════════════════════════════════════════
+// 根据技能名构建行动对象（供标签技能使用）
+// ═══════════════════════════════════════════
+function createSkillAction(skillName) {
+  const def = SKILL_DEFS[skillName];
+  if (!def) return null;
+  const [emoji, risk, riskClass, desc, formula, isHeal, grantsBlocking] = def;
+
+  const action = {
+    id: 'skill_' + skillName,
+    name: skillName,
+    emoji: emoji,
+    risk: risk,
+    riskClass: riskClass,
+    desc: desc,
+    isHeal: isHeal,
+    isSkill: true,
+    skillName: skillName,
+    grantsBlocking: grantsBlocking || false,
+  };
+
+  if (isHeal) {
+    action.getHeal = function(atk, def) { return FORMULAS[formula](null, def); };
+  } else {
+    action.getDamage = function(atk, def) { return FORMULAS[formula](atk, def); };
+    if (formula === 'berserk') {
+      action.getSelfDamage = function(maxHp) { return Math.floor(maxHp * (0.08 + Math.random() * 0.08)); };
+    }
+  }
+
+  return action;
+}
+
+// ═══════════════════════════════════════════
+// 角色生成（整合关键词 + 标签）
+// ═══════════════════════════════════════════
+function generateCharacter(keywords, selectedTags) {
+  const seed = simpleHash(keywords);
+  const sr = (n) => seed % n;
+
+  // 第一步：基础数值
+  let hp  = 85 + (seed % 41);
+  let atk = 18 + (seed % 17);
+  let def = 6  + (seed % 13);
+  let foundTraits = [];
+  let nameParts = [];
+
+  // 第二步：扫描输入文本中的关键词
+  const kwLower = keywords.toLowerCase();
+  for (const [kw, data] of Object.entries(KEYWORDS)) {
+    if (keywords.includes(kw)) {
+      hp  += data.hp;
+      atk += data.atk;
+      def += data.def;
+      foundTraits.push(data.traits[sr(data.traits.length)]);
+      nameParts.push(data.names[sr(data.names.length)]);
+    }
+  }
+
+  // 兜底
+  if (foundTraits.length === 0) {
+    const genericTraits = ['勇猛','坚韧','敏捷','智慧','力量','技巧','专注','无畏','冷静','精准'];
+    const genericNames  = ['斗士','战士','勇者','武者','角斗士','挑战者'];
+    foundTraits = [genericTraits[sr(genericTraits.length)], genericTraits[(sr(5)+3)%genericTraits.length]];
+    nameParts = [genericNames[sr(genericNames.length)]];
+  }
+
+  foundTraits = [...new Set(foundTraits)].slice(0, 3);
+
+  // 第三步：应用标签的 statModifiers（累加所有选中标签的加成）
+  let skillHints = [];
+  let tagLabels = [];
+  let battleStyle = 'balanced';
+  let hiddenPrompt = '';
+
+  if (selectedTags && selectedTags.length > 0) {
+    for (const tag of selectedTags) {
+      if (tag.statModifiers) {
+        hp  += tag.statModifiers.hp  || 0;
+        atk += tag.statModifiers.atk || 0;
+        def += tag.statModifiers.def || 0;
+      }
+      if (tag.skillHints) {
+        skillHints.push(...tag.skillHints);
+      }
+      tagLabels.push(tag.label);
+      // 收集 hiddenPrompt（内部使用，不显示在角色卡上）
+      if (tag.hiddenPrompt) {
+        hiddenPrompt += (hiddenPrompt ? '\n\n' : '') + '[' + tag.label + '] ' + tag.hiddenPrompt;
+      }
+      // 战斗风格取最后一个"重标签"（战斗风格类）的值，否则取第一个
+      if (tag.battleStyle) {
+        if (tag.category === '战斗风格') {
+          battleStyle = tag.battleStyle;
+        } else if (battleStyle === 'balanced') {
+          battleStyle = tag.battleStyle;
+        }
+      }
+    }
+    // 去重 skillHints，保留顺序
+    skillHints = [...new Set(skillHints)];
+  }
+
+  // 第四步：确保数值在合理范围
+  hp  = Math.max(40, Math.min(180, hp));
+  atk = Math.max(5,  Math.min(55,  atk));
+  def = Math.max(1,  Math.min(30,  def));
+
+  // 第五步：生成名字
+  const suffixes = ['者','王','使','灵','士','卫','兽','魂','神','魔'];
+  const name = nameParts.length > 0
+    ? nameParts.slice(0, 2).join('') + suffixes[sr(suffixes.length)]
+    : '无名' + suffixes[sr(suffixes.length)];
+
+  // 如果标签中有"耄耋"，名字加入猫元素
+  if (tagLabels.includes('耄耋')) {
+    const catPrefixes = ['猫','喵','咪'];
+    const catSuffixes = ['尊','侠','灵'];
+    const catName = catPrefixes[sr(catPrefixes.length)] + catSuffixes[sr(catSuffixes.length)];
+    // 50% 概率用猫名
+    if (seed % 2 === 0) {
+      return { name: catName + name.slice(-1), hp, maxHp:hp, atk, def,
+        traits: [...foundTraits, '猫系','佛系'].slice(0,3),
+        skillHints, tagLabels, battleStyle, hiddenPrompt };
+    }
+  }
+
+  return { name, hp, maxHp:hp, atk, def, traits:foundTraits,
+    skillHints, tagLabels, battleStyle, hiddenPrompt };
+}
+
+// ═══════════════════════════════════════════
+// 战斗全局状态
+// ═══════════════════════════════════════════
+let battleState = {
+  p1: null,
+  p2: null,
+  currentRound: 0,
+  maxRounds: 5,
+  logs: [],
+  isActive: false,
+  p1Blocking: false,
+  p2Blocking: false,
+  currentActions: [],  // 当前回合生成的行动选项（供 onPlayerAction 查找）
+};
+
+// ═══════════════════════════════════════════
+// 行动生成
+// ═══════════════════════════════════════════
+
+// ---- 为指定角色生成本回合的 3 个行动选项 ----
+function generateActionsForChar(character) {
+  const skillHints = character.skillHints || [];
+  let actions = [];
+
+  // 优先从标签技能中选取 1~2 个（让标签真正影响战斗）
+  if (skillHints.length > 0) {
+    const shuffled = [...skillHints].sort(() => Math.random() - 0.5);
+    const numSkills = Math.min(2, shuffled.length);
+    for (let i = 0; i < numSkills; i++) {
+      const action = createSkillAction(shuffled[i]);
+      if (action) actions.push(action);
+    }
+  }
+
+  // 剩余空位用通用行动填充
+  const remaining = 3 - actions.length;
+  const shuffledGeneric = [...GENERIC_ACTIONS].sort(() => Math.random() - 0.5);
+  for (let i = 0; i < remaining; i++) {
+    actions.push(shuffledGeneric[i]);
+  }
+
+  return actions.sort(() => Math.random() - 0.5);
+}
+
+// ---- AI 为蓝方选择行动（受 battleStyle 影响） ----
+function aiChooseAction() {
+  const char = battleState.p2;
+  const hpPercent = char.hp / char.maxHp;
+  const style = char.battleStyle || 'balanced';
+
+  // 构建 AI 的行动池：通用行动 + 标签技能
+  let pool = [...GENERIC_ACTIONS];
+  if (char.skillHints) {
+    for (const hint of char.skillHints) {
+      const skillAction = createSkillAction(hint);
+      if (skillAction) pool.push(skillAction);
+    }
+  }
+
+  // 根据战斗风格调整选取策略
+  if (style === 'aggressive') {
+    // 激进风格：几乎不防御，除非濒死
+    if (hpPercent > 0.2 || Math.random() < 0.7) {
+      pool = pool.filter(a => !a.isHeal);
+    }
+    // 偏好高风险行动
+    if (Math.random() < 0.35) {
+      const risky = pool.filter(a => a.riskClass === 'risk-high' || a.riskClass === 'risk-extreme');
+      if (risky.length > 0) return risky[Math.floor(Math.random() * risky.length)];
+    }
+  } else if (style === 'defensive') {
+    // 防御风格：血量低于一半时有较高概率防御
+    if (hpPercent < 0.5 && Math.random() < 0.55) {
+      const heals = pool.filter(a => a.isHeal);
+      if (heals.length > 0) return heals[Math.floor(Math.random() * heals.length)];
+    }
+    // 避免使用极高风险行动
+    if (hpPercent < 0.4) {
+      pool = pool.filter(a => a.riskClass !== 'risk-extreme');
+    }
+  } else if (style === 'tricky') {
+    // 诡诈风格：偏好高风险高回报和精准打击
+    if (Math.random() < 0.4) {
+      const tricky = pool.filter(a =>
+        a.riskClass === 'risk-high' || a.riskClass === 'risk-extreme' || a.riskClass === 'risk-mid'
+      );
+      if (tricky.length > 0) return tricky[Math.floor(Math.random() * tricky.length)];
+    }
+  }
+  // balanced 或其他：完全随机
+
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ═══════════════════════════════════════════
+// 执行行动
+// ═══════════════════════════════════════════
+function executeAction(attacker, defender, action, isBlocking) {
+  const result = {
+    attackerName: attacker.name,
+    defenderName: defender.name,
+    actionName: action.name,
+    damage: 0,
+    heal: 0,
+    selfDamage: 0,
+    crit: false,
+    mishap: false,
+    blocked: false,
+    gainedBlocking: false,
+    logParts: [],
+  };
+
+  if (action.isHeal) {
+    result.heal = action.getHeal(attacker.def);
+    result.gainedBlocking = true;
+  } else {
+    const dmgResult = action.getDamage(attacker.atk, defender.def);
+    result.damage = typeof dmgResult === 'object' ? dmgResult.value : dmgResult;
+    result.crit = (dmgResult && dmgResult.crit) || false;
+    result.mishap = (dmgResult && dmgResult.mishap) || false;
+
+    if (isBlocking) {
+      result.damage = Math.max(1, Math.floor(result.damage * 0.5));
+      result.blocked = true;
+    }
+
+    if (action.grantsBlocking) {
+      result.gainedBlocking = true;
+    }
+
+    if (action.getSelfDamage) {
+      result.selfDamage = action.getSelfDamage(attacker.maxHp);
+    }
+  }
+
+  return result;
+}
+
+// ═══════════════════════════════════════════
+// UI 渲染
+// ═══════════════════════════════════════════
+
+function getHpClass(hp, maxHp) {
+  const pct = hp / maxHp;
+  if (pct > 0.55) return 'high';
+  if (pct > 0.25) return 'mid';
+  return 'low';
+}
+
+// ---- 渲染角色卡 ----
+function renderCard(char, side) {
+  const colorClass = side === 'red' ? 'red' : 'blue';
+  const hpPct = Math.max(0, Math.round((char.hp / char.maxHp) * 100));
+  const hpClass = getHpClass(char.hp, char.maxHp);
+  const deadClass = char.hp <= 0 ? 'dead' : '';
+  // 标签显示（不显示 hiddenPrompt）
+  const tagHtml = (char.tagLabels && char.tagLabels.length > 0)
+    ? '<div class="card-tags">' + char.tagLabels.map(l => {
+        const cat = getTagCategory(l);
+        return `<span class="card-tag cat-${cat}">${l}</span>`;
+      }).join('') + '</div>'
+    : '';
+
+  return `
+    <div class="card ${colorClass} ${deadClass}">
+      <div class="name">${char.name}</div>
+      <div class="stats">
+        <div class="stat">
+          <div class="label">生命值</div>
+          <div class="value">${Math.max(0, char.hp)} / ${char.maxHp}</div>
+          <div class="hp-bar-wrap">
+            <div class="hp-bar-outer">
+              <div class="hp-bar-inner ${hpClass}" style="width:${hpPct}%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="stat"><div class="label">攻击</div><div class="value">${char.atk}</div></div>
+        <div class="stat"><div class="label">防御</div><div class="value">${char.def}</div></div>
+        <div class="stat"><div class="label">速度</div><div class="value">${Math.floor((char.atk + char.def) / 2)}</div></div>
+      </div>
+      <div class="traits">
+        ${char.traits.map(t => `<span class="trait">${t}</span>`).join('')}
+      </div>
+      ${tagHtml}
+    </div>`;
+}
+
+function updateCards() {
+  const battlefield = document.getElementById('battlefield');
+  battlefield.innerHTML = `
+    ${renderCard(battleState.p1, 'red')}
+    <div class="vs-badge">VS</div>
+    ${renderCard(battleState.p2, 'blue')}
+  `;
+}
+
+function addLog(html) {
+  battleState.logs.push(html);
+  const logPanel = document.getElementById('logPanel');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = html;
+  logPanel.appendChild(entry);
+  logPanel.scrollTop = logPanel.scrollHeight;
+}
+
+function logActionResult(result, actorLabel) {
+  const parts = [];
+  if (result.heal > 0) {
+    parts.push(`<span class="${actorLabel}">${result.attackerName}</span> 使用 <b>【${result.actionName}】</b>，<span class="heal">恢复 ${result.heal} 点生命</span>，并进入防御姿态`);
+  }
+  if (result.damage > 0) {
+    let dmgText = `造成 <b>${result.damage}</b> 点伤害`;
+    if (result.crit) dmgText += ' <span class="crit">(致命暴击!)</span>';
+    if (result.mishap) dmgText += ' <span class="warn">(失误! 伤害降低)</span>';
+    if (result.blocked) dmgText += ' <span class="heal">(防御姿态减免)</span>';
+    parts.push(`<span class="${actorLabel}">${result.attackerName}</span> 使用 <b>【${result.actionName}】</b>，${dmgText}，<span class="def">${result.defenderName}</span> 剩余 <b>${Math.max(0, result.defenderHpAfter)}</b> HP`);
+  }
+  if (result.selfDamage > 0) {
+    parts.push(`<span class="warn">反噬! ${result.attackerName} 受到 ${result.selfDamage} 点自伤</span>`);
+  }
+  return parts.join('<br>');
+}
+
+function renderActions(actions) {
+  const grid = document.getElementById('actionsGrid');
+  grid.innerHTML = actions.map(a => {
+    // 标签技能显示技能来源
+    const sourceTag = a.isSkill
+      ? `<span class="act-source">🏷️ 标签技能</span>`
+      : '';
+    return `
+    <button class="action-btn ${a.riskClass}" onclick="onPlayerAction('${a.id}')" id="actBtn_${a.id}">
+      <span class="act-emoji">${a.emoji}</span>
+      <span class="act-name">${a.name}</span>
+      <span class="act-risk ${a.riskClass.replace('risk-','')}">风险：${a.risk}</span>
+      <span class="act-desc">${a.desc}</span>
+      ${sourceTag}
+    </button>`;
+  }).join('');
+}
+
+function disableActions() {
+  document.querySelectorAll('.action-btn').forEach(b => b.disabled = true);
+}
+
+function updateRoundInfo() {
+  const el = document.getElementById('roundInfo');
+  el.className = 'round-info show';
+  el.innerHTML = `第 <span class="round-num">${battleState.currentRound}</span> / ${battleState.maxRounds} 回合`;
+}
+
+// ═══════════════════════════════════════════
+// 标签交互系统
+// ═══════════════════════════════════════════
+
+// 当前编辑目标 'a' 或 'b'，以及各自的已选标签
+let activeTarget = 'a';
+let selectedTagsA = [];
+let selectedTagsB = [];
+
+// ---- 根据标签 label 查找其 category ----
+function getTagCategory(label) {
+  const tag = TAG_LIBRARY.find(t => t.label === label);
+  return tag ? tag.category : '';
+}
+
+// ---- 切换当前编辑角色 ----
+function setActiveTarget(target) {
+  activeTarget = target;
+  document.getElementById('inputCardA').classList.toggle('active', target === 'a');
+  document.getElementById('inputCardB').classList.toggle('active', target === 'b');
+  // 刷新标签按钮的选中状态
+  renderAllTags();
+}
+
+// ---- 点击标签：添加到当前角色（已选中则移除） ----
+function toggleTag(tagId) {
+  const tag = TAG_LIBRARY.find(t => t.id === tagId);
+  if (!tag) return;
+
+  const targetArray = activeTarget === 'a' ? selectedTagsA : selectedTagsB;
+  const existingIdx = targetArray.findIndex(t => t.id === tagId);
+
+  if (existingIdx >= 0) {
+    // 已选中 → 移除
+    targetArray.splice(existingIdx, 1);
+  } else {
+    // 未选中 → 添加（保存完整标签对象，含 hiddenPrompt）
+    targetArray.push({ ...tag });
+  }
+
+  // 更新输入框文字：将标签 label 追加到输入框
+  const inputId = activeTarget === 'a' ? 'p1Input' : 'p2Input';
+  const input = document.getElementById(inputId);
+  const currentKw = input.value.trim();
+  const allTagLabels = targetArray.map(t => t.label);
+  // 如果输入框为空，直接填入标签；否则用逗号追加
+  if (!currentKw) {
+    input.value = allTagLabels.join('、');
+  }
+  // 注意：如果用户手动输入了关键词，标签文字也会追加到输入框末尾方便查看
+
+  // 刷新 UI
+  renderAllTags();
+  renderSelectedTags();
+}
+
+// ---- 渲染标签库（按类别分组，可折叠） ----
+function renderAllTags() {
+  const container = document.getElementById('tagCategories');
+  const currentSelected = activeTarget === 'a' ? selectedTagsA : selectedTagsB;
+  const selectedIds = new Set(currentSelected.map(t => t.id));
+
+  // 按类别分组
+  const categories = {};
+  for (const tag of TAG_LIBRARY) {
+    if (!categories[tag.category]) categories[tag.category] = [];
+    categories[tag.category].push(tag);
+  }
+
+  const catNames = Object.keys(categories);
+  // 默认展开第一个类别
+  container.innerHTML = catNames.map((cat, idx) => {
+    const tags = categories[cat];
+    const collapsedClass = idx === 0 ? '' : 'collapsed';
+    return `
+      <div class="tag-category">
+        <div class="tag-cat-header ${collapsedClass}" onclick="toggleCategory(this)">
+          <span class="arrow">▼</span> ${cat}
+        </div>
+        <div class="tag-cat-body">
+          ${tags.map(t => {
+            const selClass = selectedIds.has(t.id) ? 'selected' : '';
+            const catClass = t.category.replace(/[^一-龥a-zA-Z]/g,'');
+            return `<span class="tag-chip ${selClass}" onclick="event.stopPropagation();toggleTag('${t.id}')">
+              <span class="cat-dot cat-dot-${catClass}"></span>${t.label}
+            </span>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ---- 折叠/展开分类 ----
+function toggleCategory(header) {
+  header.classList.toggle('collapsed');
+}
+
+// ---- 渲染两个输入卡下方的已选标签 ----
+function renderSelectedTags() {
+  const renderTagsFor = (target, containerId) => {
+    const tags = target === 'a' ? selectedTagsA : selectedTagsB;
+    const container = document.getElementById(containerId);
+    container.innerHTML = tags.map(t => {
+      const catClass = t.category.replace(/[^一-龥a-zA-Z]/g,'');
+      return `<span class="selected-tag cat-${catClass}">
+        ${t.label}
+        <span class="remove-tag" onclick="event.stopPropagation();removeTag('${t.id}','${target}')">×</span>
+      </span>`;
+    }).join('');
+  };
+  renderTagsFor('a', 'selectedTagsA');
+  renderTagsFor('b', 'selectedTagsB');
+}
+
+// ---- 移除已选标签 ----
+function removeTag(tagId, target) {
+  if (target === 'a') {
+    selectedTagsA = selectedTagsA.filter(t => t.id !== tagId);
+  } else {
+    selectedTagsB = selectedTagsB.filter(t => t.id !== tagId);
+  }
+  renderAllTags();
+  renderSelectedTags();
+}
+
+// ---- 页面初始化时渲染标签库 ----
+(function initTagUI() {
+  renderAllTags();
+  renderSelectedTags();
+})();
+
+// ═══════════════════════════════════════════
+// 战斗流程控制
+// ═══════════════════════════════════════════
+
+function checkBattleEnd() {
+  const p1Dead = battleState.p1.hp <= 0;
+  const p2Dead = battleState.p2.hp <= 0;
+  const maxRoundReached = battleState.currentRound >= battleState.maxRounds;
+
+  if (p1Dead || p2Dead || maxRoundReached) {
+    endBattle(p1Dead, p2Dead);
+    return true;
+  }
+  return false;
+}
+
+function endBattle(p1Dead, p2Dead) {
+  battleState.isActive = false;
+  document.getElementById('actionsArea').classList.remove('show');
+
+  const resultEl = document.getElementById('result');
+  let resultText, resultClass;
+
+  if (p1Dead && p2Dead) {
+    resultText = '🤝 同归于尽！双方平局！';
+    resultClass = 'draw';
+  } else if (p1Dead) {
+    resultText = `🏆 ${battleState.p2.name}（蓝方）获胜！`;
+    resultClass = 'lose';
+  } else if (p2Dead) {
+    resultText = `🏆 ${battleState.p1.name}（红方）获胜！`;
+    resultClass = 'win';
+  } else {
+    if (battleState.p1.hp > battleState.p2.hp) {
+      resultText = `🏆 回合结束！${battleState.p1.name}（红方）HP领先，获胜！`;
+      resultClass = 'win';
+    } else if (battleState.p2.hp > battleState.p1.hp) {
+      resultText = `🏆 回合结束！${battleState.p2.name}（蓝方）HP领先，获胜！`;
+      resultClass = 'lose';
+    } else {
+      resultText = '🤝 回合结束！双方 HP 相同，平局！';
+      resultClass = 'draw';
+    }
+  }
+
+  resultEl.textContent = resultText;
+  resultEl.className = 'result show ' + resultClass;
+
+  document.getElementById('startBtn').textContent = '再来一局';
+  document.getElementById('startBtn').disabled = false;
+
+  updateCards();
+}
+
+// ---- 玩家选择行动 ----
+function onPlayerAction(actionId) {
+  if (!battleState.isActive) return;
+  disableActions();
+
+  const action = battleState.currentActions.find(a => a.id === actionId);
+  if (!action) return;
+
+  addLog(`<div class="round-title">—— 第 ${battleState.currentRound} 回合 ——</div>`);
+
+  // 红方（玩家）行动
+  const result1 = executeAction(battleState.p1, battleState.p2, action, battleState.p2Blocking);
+
+  if (result1.damage > 0) {
+    battleState.p2.hp = Math.max(0, battleState.p2.hp - result1.damage);
+    result1.defenderHpAfter = battleState.p2.hp;
+  }
+  if (result1.heal > 0) {
+    battleState.p1.hp = Math.min(battleState.p1.maxHp, battleState.p1.hp + result1.heal);
+  }
+  if (result1.gainedBlocking) {
+    battleState.p1Blocking = true;
+  }
+  if (result1.selfDamage > 0) {
+    battleState.p1.hp = Math.max(0, battleState.p1.hp - result1.selfDamage);
+  }
+
+  addLog(logActionResult(result1, 'hit'));
+  updateCards();
+
+  if (battleState.p2.hp <= 0) {
+    addLog(`<b>${battleState.p2.name} 被击倒了!</b>`);
+    checkBattleEnd();
+    return;
+  }
+  if (battleState.p1.hp <= 0) {
+    addLog(`<b>${battleState.p1.name} 因反噬倒下了!</b>`);
+    checkBattleEnd();
+    return;
+  }
+
+  // 蓝方（AI）反击
+  setTimeout(() => {
+    const aiAction = aiChooseAction();
+    const result2 = executeAction(battleState.p2, battleState.p1, aiAction, battleState.p1Blocking);
+
+    if (result2.damage > 0) {
+      battleState.p1.hp = Math.max(0, battleState.p1.hp - result2.damage);
+      result2.defenderHpAfter = battleState.p1.hp;
+    }
+    if (result2.heal > 0) {
+      battleState.p2.hp = Math.min(battleState.p2.maxHp, battleState.p2.hp + result2.heal);
+    }
+    if (result2.gainedBlocking) {
+      battleState.p2Blocking = true;
+    }
+    if (result2.selfDamage > 0) {
+      battleState.p2.hp = Math.max(0, battleState.p2.hp - result2.selfDamage);
+    }
+
+    addLog(logActionResult(result2, 'def'));
+    updateCards();
+
+    if (battleState.p1.hp <= 0) addLog(`<b>${battleState.p1.name} 被击倒了!</b>`);
+    if (battleState.p2.hp <= 0) addLog(`<b>${battleState.p2.name} 因反噬倒下了!</b>`);
+
+    if (checkBattleEnd()) return;
+    setTimeout(() => proceedToNextRound(), 1000);
+  }, 700);
+}
+
+// ---- 进入下一回合 ----
+function proceedToNextRound() {
+  battleState.p1Blocking = false;
+  battleState.p2Blocking = false;
+  battleState.currentRound++;
+
+  if (checkBattleEnd()) return;
+
+  updateRoundInfo();
+
+  // 为角色A（玩家）生成行动选项，优先使用标签技能
+  const actions = generateActionsForChar(battleState.p1);
+  battleState.currentActions = actions;
+  renderActions(actions);
+
+  document.getElementById('actionsArea').classList.add('show');
+  document.getElementById('startBtn').disabled = true;
+}
+
+// ═══════════════════════════════════════════
+// 主入口：开始战斗
+// ═══════════════════════════════════════════
+function startBattle() {
+  const p1kw = document.getElementById('p1Input').value.trim();
+  const p2kw = document.getElementById('p2Input').value.trim();
+
+  if (!p1kw || !p2kw) {
+    alert('请为双方都填写人设关键词！');
+    return;
+  }
+
+  // 生成角色：关键词 + 各自选中的标签
+  const p1 = generateCharacter(p1kw, selectedTagsA);
+  const p2 = generateCharacter(p2kw, selectedTagsB);
+
+  battleState = {
+    p1: { ...p1 },
+    p2: { ...p2 },
+    currentRound: 1,
+    maxRounds: 5,
+    logs: [],
+    isActive: true,
+    p1Blocking: false,
+    p2Blocking: false,
+    currentActions: [],
+  };
+
+  const arena = document.getElementById('arena');
+  arena.classList.add('show');
+  document.getElementById('logPanel').innerHTML = '<h3>📜 战斗日志</h3>';
+
+  const resultEl = document.getElementById('result');
+  resultEl.className = 'result';
+  resultEl.textContent = '';
+
+  updateCards();
+  updateRoundInfo();
+
+  const actions = generateActionsForChar(battleState.p1);
+  battleState.currentActions = actions;
+  renderActions(actions);
+  document.getElementById('actionsArea').classList.add('show');
+
+  const startBtn = document.getElementById('startBtn');
+  startBtn.textContent = '战斗中...';
+  startBtn.disabled = true;
+
+  arena.scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
