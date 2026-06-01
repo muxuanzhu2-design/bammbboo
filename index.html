@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI斗蛐蛐 v0.03</title>
+<title>AI斗蛐蛐 v0.04</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -38,7 +38,6 @@ h1 {
   position: relative;
 }
 .input-card:hover { box-shadow: 0 4px 18px rgba(0,0,0,0.1); }
-/* 当前正在编辑的输入卡高亮 */
 .input-card.active {
   border-color: #c4a882;
   box-shadow: 0 0 0 4px rgba(196,168,130,0.15);
@@ -74,7 +73,7 @@ h1 {
 }
 .input-card input:focus { border-color: #c4a882; }
 
-/* ---- 已选标签展示（每个输入卡下方） ---- */
+/* ---- 已选标签展示 ---- */
 .selected-tags {
   display: flex;
   flex-wrap: wrap;
@@ -98,7 +97,6 @@ h1 {
   opacity: 0.5;
 }
 .selected-tag .remove-tag:hover { opacity: 1; }
-/* 按类别着色 */
 .selected-tag.cat-MBTI       { background: #e8f4fd; color: #2471a3; }
 .selected-tag.cat-互联网梗   { background: #fef5e7; color: #b8730a; }
 .selected-tag.cat-性格       { background: #f3eef8; color: #7d3c98; }
@@ -120,7 +118,6 @@ h1 {
 }
 .tag-category { margin-bottom: 12px; }
 .tag-category:last-child { margin-bottom: 0; }
-/* 可折叠分类标题 */
 .tag-cat-header {
   font-size: 14px;
   font-weight: bold;
@@ -141,7 +138,6 @@ h1 {
 .tag-cat-body { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag-cat-header.collapsed + .tag-cat-body { display: none; }
 
-/* 标签按钮 */
 .tag-chip {
   display: inline-block;
   padding: 6px 14px;
@@ -158,9 +154,7 @@ h1 {
   transform: translateY(-1px);
   box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
-/* 标签被选中时的高亮（按类别着色边框） */
 .tag-chip.selected { border-color: #c4a882; background: #fef9f0; }
-/* 类别小圆点 */
 .tag-chip .cat-dot {
   display: inline-block;
   width: 8px; height: 8px;
@@ -221,7 +215,6 @@ h1 {
   background: #fef9f0; color: #b8860b; border: 1px solid #f0d89c;
   border-radius: 20px; padding: 4px 12px; font-size: 13px;
 }
-/* 角色卡上的标签 */
 .card .card-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .card .card-tag {
   font-size: 11px; padding: 3px 10px; border-radius: 12px;
@@ -266,8 +259,6 @@ h1 {
 .risk-high   { color: #e74c3c; }
 .risk-extreme { color: #8e44ad; }
 .action-btn .act-desc  { font-size: 13px; color: #999; line-height: 1.5; }
-
-/* ---- 技能来源小标签 ---- */
 .action-btn .act-source {
   display: inline-block;
   font-size: 11px;
@@ -278,20 +269,78 @@ h1 {
   margin-top: 4px;
 }
 
-/* Battle Log */
+/* ---- 战斗日志 ---- */
 .log-panel {
   background: #fff; border-radius: 16px; padding: 20px 24px;
   box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 24px;
 }
 .log-panel h3 { font-size: 16px; color: #888; margin-bottom: 12px; letter-spacing: 2px; }
-.log-entry { padding: 10px 0; border-bottom: 1px solid #f5f5f5; font-size: 14px; color: #666; line-height: 1.8; }
+.log-entry {
+  padding: 12px 0;
+  border-bottom: 1px solid #f5f5f5;
+  font-size: 14px;
+  color: #555;
+  line-height: 2;
+}
 .log-entry:last-child { border-bottom: none; }
-.log-entry .round-title { font-weight: bold; color: #5a3e2b; margin-bottom: 4px; }
-.log-entry .hit { color: #e74c3c; }
-.log-entry .def { color: #3498db; }
+.log-entry .round-title {
+  font-weight: bold; color: #5a3e2b; margin-bottom: 4px;
+  font-size: 15px; letter-spacing: 1px;
+}
+/* 叙述文本 */
+.log-entry .narration-body {
+  color: #666;
+  line-height: 1.9;
+}
+/* 起手动作 + 技能表现 */
+.log-entry .narration-action {
+  color: #444;
+}
+/* 对方反应 */
+.log-entry .narration-reaction {
+  color: #888;
+  font-style: italic;
+}
+/* 特殊效果标注 */
+.log-entry .narration-effect {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  margin: 2px 0;
+  letter-spacing: 1px;
+}
+.log-entry .narration-effect.crit  { background: #fef9f0; color: #f39c12; }
+.log-entry .narration-effect.mishap { background: #f3eef8; color: #8e44ad; }
+.log-entry .narration-effect.block { background: #e8f8f0; color: #2ecc71; }
+.log-entry .narration-effect.self  { background: #fdecec; color: #c0392b; }
+/* 数值结算行 */
+.log-entry .narration-result {
+  margin-top: 6px;
+  font-weight: bold;
+  color: #5a3e2b;
+  letter-spacing: 1px;
+}
+.log-entry .narration-result .dmg  { color: #e74c3c; }
+.log-entry .narration-result .heal { color: #2ecc71; }
+.log-entry .narration-result .warn { color: #8e44ad; }
+
+/* 词汇着色（保留旧版兼容） */
+.log-entry .hit { color: #e74c3c; font-weight: bold; }
+.log-entry .def { color: #3498db; font-weight: bold; }
 .log-entry .crit { color: #f39c12; font-weight: bold; }
 .log-entry .heal { color: #2ecc71; }
 .log-entry .warn { color: #8e44ad; }
+
+/* 击杀信息 */
+.log-entry .knockout {
+  display: block;
+  margin-top: 4px;
+  font-weight: bold;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: #c0392b;
+}
 
 /* Result */
 .result {
@@ -313,9 +362,8 @@ h1 {
 </head>
 <body>
 <div class="container">
-  <h1>AI 斗蛐蛐 v0.03</h1>
+  <h1>AI 斗蛐蛐 v0.04</h1>
 
-  <!-- 输入区 -->
   <div class="input-area">
     <div class="input-card active" id="inputCardA" onclick="setActiveTarget('a')">
       <span class="edit-badge">当前编辑</span>
@@ -331,19 +379,16 @@ h1 {
     </div>
   </div>
 
-  <!-- 标签库 -->
   <div class="tag-library" id="tagLibrary">
     <h3>🏷️ 创作者预置标签（点击添加到当前编辑角色）</h3>
     <div id="tagCategories"></div>
   </div>
 
-  <!-- 按钮 -->
   <div class="btn-wrap">
     <button class="btn" id="startBtn" onclick="startBattle()">开始斗蛐蛐</button>
     <button class="btn pvp-btn" disabled>双人对战模式：开发中</button>
   </div>
 
-  <!-- 战场（初始隐藏） -->
   <div class="arena" id="arena">
     <div class="round-info" id="roundInfo"></div>
     <div class="battlefield" id="battlefield"></div>
@@ -368,6 +413,16 @@ function simpleHash(str) {
     h |= 0;
   }
   return Math.abs(h);
+}
+
+// ---- 从数组中随机选取一项 ----
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+// ---- 模板字符串替换 {key} 占位符 ----
+function fill(tpl, vars) {
+  return tpl.replace(/\{(\w+)\}/g, (_, key) => (vars[key] !== undefined ? vars[key] : ''));
 }
 
 // ═══════════════════════════════════════════
@@ -398,11 +453,10 @@ const KEYWORDS = {
 };
 
 // ═══════════════════════════════════════════
-// 标签库：每个标签 = hiddenPrompt + statModifiers + skillHints + battleStyle
-// 玩家看到的是 label，系统内部使用其余字段
+// 标签库
 // ═══════════════════════════════════════════
 const TAG_LIBRARY = [
-  // ===== MBTI 性格类型（轻标签） =====
+  // ===== MBTI =====
   {
     id:'infp', label:'INFP', category:'MBTI',
     hiddenPrompt:'调停者型人格。理想主义者，内心世界丰富，对他人情感高度敏感，富有创造力和同理心。倾向用理解和智慧化解冲突，而非正面硬碰。',
@@ -459,8 +513,7 @@ const TAG_LIBRARY = [
     skillHints:['战略指挥','逻辑推演'],
     battleStyle:'aggressive',
   },
-
-  // ===== 互联网梗（中重标签） =====
+  // ===== 互联网梗 =====
   {
     id:'maodie', label:'耄耋', category:'互联网梗',
     hiddenPrompt:'【重要：此标签不是指老年人】在中文互联网语境中，"耄耋"是一只网红猫的名字（又称"鳌拜"），因其表情呆萌、毛茸茸的外貌走红。它代表的是一种佛系、与世无争、可爱呆萌、偶尔傲娇的猫猫形象。角色应体现猫的灵动、慵懒、柔软特质，而非年迈衰老。战斗风格以柔克刚，看似懒散实则精准。',
@@ -477,7 +530,7 @@ const TAG_LIBRARY = [
   },
   {
     id:'tangping', label:'躺平', category:'互联网梗',
-    hiddenPrompt:'网络流行语"躺平"，指代一种低欲望、不抗争、随遇而安的生活态度。在战斗中表现为以不变应万变，用最小的能量消耗换取最大的生存空间。看似消极，实则是一种极致的防御哲学。',
+    hiddenPrompt:'网络流行语"躺平"，指代一种低欲望、不抗争、随遇而安的生活态度。在战斗中表现为以不变应万变，用最小的能量消耗换取最大的生存空间。',
     statModifiers:{hp:6, atk:-3, def:4},
     skillHints:['躺平防御','摆烂反击'],
     battleStyle:'defensive',
@@ -491,7 +544,7 @@ const TAG_LIBRARY = [
   },
   {
     id:'bailan', label:'摆烂', category:'互联网梗',
-    hiddenPrompt:'网络流行语"摆烂"，指破罐子破摔、放弃努力的态度。在战斗中表现为一种无所谓的态度，反而因为毫无心理负担而发挥出意外的韧性。不按常理出牌。',
+    hiddenPrompt:'网络流行语"摆烂"，指破罐子破摔、放弃努力的态度。在战斗中表现为一种无所谓的态度，反而因为毫无心理负担而发挥出意外的韧性。',
     statModifiers:{hp:4, atk:-2, def:3},
     skillHints:['摆烂防御','随缘一击'],
     battleStyle:'defensive',
@@ -503,8 +556,7 @@ const TAG_LIBRARY = [
     skillHints:['社恐隐身','暗中观察'],
     battleStyle:'tricky',
   },
-
-  // ===== 性格（轻标签） =====
+  // ===== 性格 =====
   {
     id:'zuidu', label:'嘴毒', category:'性格',
     hiddenPrompt:'说话犀利刻薄，一针见血。虽然有时令人不快，但往往直指问题核心。在战斗中善于用心理战术打击对手士气，言语本身就是武器。',
@@ -547,8 +599,7 @@ const TAG_LIBRARY = [
     skillHints:['冷静狙击','精准计算'],
     battleStyle:'balanced',
   },
-
-  // ===== 战斗风格（重标签，直接影响战力） =====
+  // ===== 战斗风格 =====
   {
     id:'baokuan', label:'狂暴战', category:'战斗风格',
     hiddenPrompt:'放弃一切防御，将全部力量倾注于进攻。信奉"最好的防御就是进攻"，以压倒性的火力在最短时间内结束战斗。高风险高回报。',
@@ -587,14 +638,12 @@ const TAG_LIBRARY = [
 ];
 
 // ═══════════════════════════════════════════
-// 伤害公式模板：技能只需指定 formula 类型即可复用
+// 伤害公式模板
 // ═══════════════════════════════════════════
 const FORMULAS = {
-  // 标准攻击：稳定伤害
   standard: function(atk, def) {
     return Math.max(1, atk + Math.floor(Math.random() * 6) - def);
   },
-  // 重击：高伤害 + 概率失误
   heavy: function(atk, def) {
     const raw = Math.floor(atk * 1.5 + Math.floor(Math.random() * 9) - def * 0.5);
     if (Math.random() < 0.25) {
@@ -602,7 +651,6 @@ const FORMULAS = {
     }
     return { value: Math.max(1, raw), mishap: false };
   },
-  // 精准：部分无视防御 + 概率暴击
   precise: function(atk, def) {
     const base = Math.floor(atk * 0.9 + Math.floor(Math.random() * 9) - def * 0.3);
     if (Math.random() < 0.12) {
@@ -610,7 +658,6 @@ const FORMULAS = {
     }
     return { value: Math.max(1, base), crit: false };
   },
-  // 狂暴：极高伤害 + 概率脱力 + 反噬自己
   berserk: function(atk, def) {
     const raw = Math.floor(atk * 2.0 + Math.floor(Math.random() * 11) - def * 0.3);
     if (Math.random() < 0.15) {
@@ -618,7 +665,6 @@ const FORMULAS = {
     }
     return { value: Math.max(1, raw), mishap: false };
   },
-  // 速攻：快速多段 + 概率双重打击
   speed: function(atk, def) {
     const base = Math.floor(atk * 0.8 + Math.floor(Math.random() * 8) - def * 0.2);
     if (Math.random() < 0.15) {
@@ -626,22 +672,18 @@ const FORMULAS = {
     }
     return { value: Math.max(1, base), crit: false };
   },
-  // 防反：中等伤害（防反技能同时给 blocking，由 grantsBlocking 控制）
   counter: function(atk, def) {
     return Math.max(1, Math.floor(atk * 0.75 + Math.floor(Math.random() * 7) - def * 0.5));
   },
-  // 治疗
   heal: function(atk, def) {
     return Math.floor(def * 0.6 + Math.floor(Math.random() * 6));
   },
 };
 
 // ═══════════════════════════════════════════
-// 技能定义：每个技能名映射到一个 formula 类型
-// 格式：{emoji, risk, riskClass, desc, formula, isHeal, grantsBlocking}
+// 技能定义
 // ═══════════════════════════════════════════
 const SKILL_DEFS = {
-  // -- MBTI 相关 --
   '深度洞察': ['🔍','低','risk-low', '用敏锐直觉洞察对手破绽，精准出手', 'precise',false,false],
   '逻辑推演': ['🧠','中','risk-mid',  '冷静推演战场局势，找到最优攻击路径', 'standard',false,false],
   '即兴发挥': ['✨','高','risk-high', '灵光一现的创造性攻击，不拘泥于招式', 'berserk',false,false],
@@ -652,7 +694,6 @@ const SKILL_DEFS = {
   '速攻突刺': ['⚡','中','risk-mid',  '以极快速度发动的突刺，让对手措手不及', 'speed',false,false],
   '冒险一击': ['🎲','高','risk-high','孤注一掷的大胆攻击，成败在此一举', 'heavy',false,false],
   '战略指挥': ['📋','高','risk-high','从战略高度规划每一步，以势压人', 'heavy',false,false],
-  // -- 互联网梗相关 --
   '绝杀一击': ['💀','高','risk-high','华丽到极致的一击，不成功便成仁', 'heavy',false,false],
   '炫技连招': ['💫','中','risk-mid', '眼花缭乱的技术连招，观赏性拉满', 'speed',false,false],
   '猫猫拳':   ['🐱','低','risk-low', '用柔软肉球施展的精准连击，看似可爱实则犀利', 'precise',false,false],
@@ -664,7 +705,6 @@ const SKILL_DEFS = {
   '随缘一击': ['🍃','低','risk-low', '不强求结果的一击，随缘但自然流畅', 'standard',false,false],
   '社恐隐身': ['🫥','低','risk-low', '降低存在感来规避伤害，在暗处恢复状态', 'heal',true,false],
   '暗中观察': ['👁️','中','risk-mid', '在隐匿中仔细观察后发动的精准打击', 'precise',false,false],
-  // -- 性格相关 --
   '毒舌打击': ['💬','中','risk-mid', '犀利的言辞直击痛点，杀伤力不亚于物理攻击', 'precise',false,false],
   '言语暴击': ['🗯️','高','risk-high','一句封喉的心理暴击，让人怀疑人生', 'heavy',false,false],
   '温柔化解': ['🌸','低','risk-low', '用温柔的力量化解攻击，同时疗愈自身', 'heal',true,false],
@@ -677,7 +717,6 @@ const SKILL_DEFS = {
   '不屈意志': ['💪','低','risk-low', '在绝境中爆发的求生欲，大幅恢复状态', 'heal',true,false],
   '冷静狙击': ['🎯','中','risk-mid', '屏息凝神，在最精确的时机射出致命一枪', 'precise',false,false],
   '精准计算': ['📐','中','risk-mid', '经过周密计算的最优化攻击方案', 'precise',false,false],
-  // -- 战斗风格相关 --
   '狂暴连斩': ['⛓️','极高','risk-extreme','疯狂的连续斩击，每一刀都倾尽全力，自身也承受反伤', 'berserk',false,false],
   '嗜血猛攻': ['🩸','极高','risk-extreme','越是受伤越兴奋的嗜血攻击，完全不顾防御', 'berserk',false,false],
   '防反架招': ['🔄','中','risk-mid', '架开对手攻击的同时予以精准反击，进入防御姿态', 'counter',false,true],
@@ -689,7 +728,487 @@ const SKILL_DEFS = {
 };
 
 // ═══════════════════════════════════════════
-// 通用行动（当角色没有 skillHints 时的备选）
+// 战斗叙述素材库 —— 按风格分类的文本模板
+// 每种风格包含：起手、技能表现、对方反应、特殊效果等子类
+// ═══════════════════════════════════════════
+const NARRATION = {
+
+  // ═══ 嘴毒 / 语言攻击 ═══
+  sharpTongue: {
+    openers: [
+      '冷笑一声，犀利的话语如刀锋般划出——',
+      '嘴角扬起一抹不屑的弧度，',
+      '眼神中闪过一丝锐利的光芒，',
+      '用最平静的语气说出最扎心的话：',
+      '毫不留情地甩出一句诛心之言——',
+    ],
+    heavyOpeners: [
+      '深吸一口气，准备释放蓄力已久的"语言核弹"——',
+      '推了推不存在的眼镜，嘴角露出危险的微笑——',
+      '这一刻，语言就是最致命的武器：',
+    ],
+    defenseOpeners: [
+      '难得收起了毒舌，选择了战略性调整：',
+      '嘴上不饶人但身体很诚实，先稳一手——',
+      '哼了一声，不情不愿地摆出防御姿态：',
+    ],
+    attackFlavors: [
+      '"{skill}"——言辞如刀，直戳痛点',
+      '"{skill}"：杀伤力不亚于任何物理暴击',
+      '一句"{skill}"怼得空气都跟着凝固了',
+      '"{skill}"！在场的人听了都倒吸一口凉气',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！这已经不是吐槽了，是语言核打击',
+      '"{skill}"——每一个字都精准命中要害',
+      '用"{skill}"发动了无差别的语言轰炸',
+    ],
+    reactions: [
+      '被噎得说不出话来，气势明显弱了几分',
+      '脸色一阵青一阵白，显然被戳中了最不想面对的痛点',
+      '嘴角抽了抽，想反驳却发现……对方说得好像没错',
+      '第一次直观地体验到"话比刀疼"是什么感觉',
+    ],
+    heavyReactions: [
+      '内心受到了一万点真实伤害，整个人都灰白了',
+      '自信心以肉眼可见的速度迅速崩塌',
+      '感觉自己的存在价值正在被逐字逐句地瓦解',
+    ],
+    healFlavors: [
+      '在心里默默给自己打了打气——"我果然还是很强的"',
+      '用仅存的温柔自我疗愈了一番，嘴上依然不肯认输',
+      '哼，这点小伤算什么……虽然确实有一点点疼',
+    ],
+    critBonus: '这句话的杀伤力翻倍了——直击灵魂深处！',
+    mishapDesc: '然而用力过猛，话说到一半自己卡壳了……场面一度十分尴尬',
+    selfDmgDesc: '毒舌的反噬来得猝不及防，自己也受到了精神创伤',
+    blockedDesc: '好在对方有所防备，语言攻击的威力被抵消了大半',
+  },
+
+  // ═══ 心理战（腹黑 / 控制流 / tricky） ═══
+  mindGames: {
+    openers: [
+      '微微一笑，眼中闪过一丝深不可测的光芒——',
+      '不动声色地观察着对手的每一个细微破绽，',
+      '用几乎是耳语的音量说出了致命的一句话：',
+      '表情波澜不惊，但大脑已经在飞速运转：',
+    ],
+    heavyOpeners: [
+      '精心布局的棋局终于到了收网的时刻——',
+      '对手的每一个反应都在计算之内——',
+      '露出一个意味深长的微笑，是时候了：',
+    ],
+    defenseOpeners: [
+      '虚晃一枪，实则暗中调整状态：',
+      '以退为进，故意露出破绽引诱对手冒进——',
+      '表面上在防守，暗地里已经在策划下一步：',
+    ],
+    attackFlavors: [
+      '"{skill}"——精准地抓住了对手心理防线最薄弱的一环',
+      '"{skill}"：看似随意的一击，实则经过了精密计算',
+      '用"{skill}"发动了一场完美的心理博弈',
+      '"{skill}"——对手直到中招才意识到自己早已落入陷阱',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！这是酝酿已久的终局杀招',
+      '"{skill}"——心理战的最高境界：让对手自己打败自己',
+      '用"{skill}"完成了这场精心策划的智力碾压',
+    ],
+    reactions: [
+      '一时间竟分不清这是虚招还是实招，愣在了原地',
+      '内心涌起一阵不安——自己是不是被完全看穿了？',
+      '越是试图分析对方的意图，越是陷入更深的困惑',
+    ],
+    heavyReactions: [
+      '心理防线被彻底击溃，一时间手足无措',
+      '感觉每一步都在对方的预料之中，绝望感油然而生',
+    ],
+    healFlavors: [
+      '沉下心来调整呼吸——心态稳了，状态自然就稳了',
+      '闭上眼睛快速复盘，在脑海中修复了受损的"心理护盾"',
+    ],
+    critBonus: '这一击彻底击垮了对手的心理防线！',
+    mishapDesc: '然而百密一疏，精心策划的战术出现了意料之外的偏差……',
+    selfDmgDesc: '过度用脑的后果——头疼欲裂，自己也受到了精神反噬',
+    blockedDesc: '对手似乎提前察觉到了意图，心理攻势的效果打了折扣',
+  },
+
+  // ═══ 抽象流（社恐 / 躺平 / 摆烂 / 互联网梗） ═══
+  abstract: {
+    openers: [
+      '用一种"我也不知道我在干嘛"的表情，随手一挥——',
+      '整个人散发出一种摸不着头脑的气场，',
+      '用让人完全看不懂的方式，突然——',
+      '仿佛游离在状况之外，却莫名地——',
+    ],
+    heavyOpeners: [
+      '突然认真了一瞬间（然后又变回了平时的样子）——',
+      '用一种"来都来了"的心态，放了个大招——',
+    ],
+    defenseOpeners: [
+      '默默地缩到了角落，进入了省电模式：',
+      '用最节能的姿势调整状态，能躺绝不坐——',
+      '降低了自己的存在感，仿佛变成了透明人：',
+    ],
+    attackFlavors: [
+      '"{skill}"——用一种很难描述但确实有效的方式命中了',
+      '"{skill}"：对手表示"？？？"，但伤害是真实存在的',
+      '使出了"{skill}"，连自己都不太确定是怎么做到的',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！抽象到极致就是艺术，而艺术是无解的',
+      '"{skill}"——这一刻，逻辑和常识都失去了意义',
+    ],
+    reactions: [
+      '一脸茫然——"发生了什么？？"',
+      '陷入了深深的困惑之中，CPU 过热了',
+      '试图理解刚才发生了什么，但大脑拒绝处理这段信息',
+    ],
+    heavyReactions: [
+      '彻底懵了——这已经超出了认知的范畴',
+      '开始怀疑人生和这个世界的运行规则',
+    ],
+    healFlavors: [
+      '以最低功耗运行，不知不觉中恢复了一些状态',
+      '躺着躺着……咦，好像不怎么疼了？',
+    ],
+    critBonus: '这波操作已经抽象到突破天际了！',
+    mishapDesc: '……嗯，连自己都没搞懂刚才想干嘛，效果大打折扣',
+    selfDmgDesc: '抽象过头了，连自己都被绕了进去',
+    blockedDesc: '对方虽然没看懂，但本能地防了一下',
+  },
+
+  // ═══ 自信压制（绝绝子 / ENTJ / ESTP / aggressive） ═══
+  confident: {
+    openers: [
+      '自信满满地踏前一步，气场全开——',
+      '嘴角挂着胜券在握的笑容，',
+      '完全不在意对手的反应，我行我素地——',
+      '用碾压式的气势，直接——',
+    ],
+    heavyOpeners: [
+      '"看好了，这才叫真正的实力！"——',
+      '不再留手，将全部自信转化为压倒性的力量——',
+    ],
+    defenseOpeners: [
+      '稍微收了收锋芒，但眼神中的自信丝毫未减：',
+      '"休息一下而已，别以为你还有机会"——调整姿态：',
+    ],
+    attackFlavors: [
+      '"{skill}"——干脆利落，丝毫不拖泥带水',
+      '"{skill}"：这就是实力的差距！',
+      '使出了"{skill}"，动作行云流水，仿佛理所当然',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！这已经不是在战斗了，是在炫技',
+      '"{skill}"——碾压！没有任何悬念的碾压！',
+    ],
+    reactions: [
+      '被这压倒性的自信震慑住了，气势上先输了一半',
+      '不由自主地后退了一步，被对方的气场完全压制',
+      '感受到了实力差距带来的压迫感',
+    ],
+    heavyReactions: [
+      '完全被碾压了——这不是战斗，是公开处刑',
+      '自信心受到了毁灭性的打击，开始怀疑自己的实力',
+    ],
+    healFlavors: [
+      '"这点程度，完全不痛不痒"——顺便恢复了一下状态',
+      '整理了一下衣领，潇洒地调整了战斗节奏',
+    ],
+    critBonus: '完美的一击！这就是绝对的自信带来的绝对实力！',
+    mishapDesc: '……自信过头了，动作稍微有点变形',
+    selfDmgDesc: '过于张扬的代价——自己也挨了一下反弹',
+    blockedDesc: '对手硬扛了一部分，没有被完全压制',
+  },
+
+  // ═══ 猫猫 / 耄耋（重要：这是网红猫形象，不是老人） ═══
+  catStyle: {
+    openers: [
+      '慵懒地伸了个懒腰，粉色的肉球轻轻按出——',
+      '歪了歪毛茸茸的脑袋，用无辜的大眼睛盯着对手，然后——',
+      '甩了甩蓬松的大尾巴，迈着优雅的猫步——',
+      '打了个大大的哈欠，露出两颗尖尖的小虎牙——',
+      '用爪子洗了洗脸，仿佛对手完全不值得紧张——',
+    ],
+    heavyOpeners: [
+      '瞳孔突然收缩成一条细线，尾巴"嘭"地炸成了鸡毛掸子——',
+      '弓起背，发出了一声充满警告意味的"哈——！"——',
+    ],
+    defenseOpeners: [
+      '找了个最舒服的姿势蜷缩起来，开始舔毛：',
+      '把自己团成一只完美的猫猫球，防御力瞬间翻倍——',
+      '眯起眼睛，发出了让人心安的咕噜咕噜声：',
+    ],
+    attackFlavors: [
+      '"{skill}"——柔软的肉球下藏着锋利的爪子！',
+      '"{skill}"：明明很可爱但打人怎么这么疼？！',
+      '使出了"{skill}"，动作轻盈得仿佛只是在玩耍',
+      '"{skill}"——猫猫的每一次出招都是精准而优雅的',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！猫猫炸毛了，这是真的生气了！',
+      '"{skill}"——鳌拜本拜的气势，谁敢说猫猫不厉害？！',
+    ],
+    reactions: [
+      '被这突如其来的猫猫拳打得晕头转向——明明看起来很可爱！',
+      '试图抵挡……但猫猫的速度太快了，根本反应不过来',
+      '被猫猫的萌力冲击波震得心神不宁',
+    ],
+    heavyReactions: [
+      '完全被猫猫的气场压制了——谁能想到这么可爱的小东西爆发力这么强！',
+      '第一次见识到"鳌拜"的威力，再也不敢小看这只猫了',
+    ],
+    healFlavors: [
+      '舔了舔爪子，又舔了舔毛——嗯，状态回满了喵~',
+      '晒着想象中的太阳，发出了满足的咕噜咕噜声……',
+      '找了个纸箱钻了进去，再出来时已经精神焕发',
+    ],
+    critBonus: '猫猫找到了最完美的攻击角度——这一爪满分！',
+    mishapDesc: '……不小心被自己的尾巴绊了一下，猫猫露出了"我故意的"的表情',
+    selfDmgDesc: '炸毛太猛，掉了几根宝贵的毛毛（心疼）',
+    blockedDesc: '对手好歹挡住了肉球的正面攻击，但萌力冲击还是穿透了防御',
+  },
+
+  // ═══ 稳健防守（温柔 / ISTJ / 防反流 / defensive） ═══
+  defensive: {
+    openers: [
+      '深吸一口气，摆出了滴水不漏的防御架势——',
+      '沉稳地评估着局势，不急不躁——',
+      '稳扎稳打地向前推进，每一步都踩得极为踏实——',
+      '以不变应万变，用一种近乎固执的稳健——',
+    ],
+    heavyOpeners: [
+      '积蓄已久的力量在这一刻稳健地爆发——',
+      '不鸣则已，一鸣惊人；不飞则已，一飞冲天——',
+    ],
+    defenseOpeners: [
+      '沉下心来，构筑了一道坚不可摧的防线：',
+      '调整呼吸，将防御姿态打磨到极致——',
+      '"稳住，能赢"——默默给自己打气：',
+    ],
+    attackFlavors: [
+      '"{skill}"——不出手则已，出手必中',
+      '"{skill}"：每一分力气都花在了刀刃上',
+      '使出了"{skill}"，没有花哨，只有扎实的基本功',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！蓄势待发的力量终于找到了最完美的释放时机',
+      '"{skill}"——这是千锤百炼后的至简一击',
+    ],
+    reactions: [
+      '面对如此扎实的攻击，一时间竟寻不到破绽',
+      '感受到了对方基本功的深厚——这不是天赋，是苦练的结果',
+    ],
+    heavyReactions: [
+      '被这朴实无华但威力十足的一击彻底震撼',
+      '终于明白了"大巧若拙"是什么意思',
+    ],
+    healFlavors: [
+      '稳住了阵脚，有条不紊地恢复着状态',
+      '以最稳妥的方式修补了防线的每一处漏洞',
+    ],
+    critBonus: '完美的时机把握——这就是稳健的力量！',
+    mishapDesc: '过于求稳导致出手稍慢了一拍……',
+    selfDmgDesc: '防御也有极限，过于紧绷反而伤了自己',
+    blockedDesc: '对方的防御同样坚固，这一击未能完全奏效',
+  },
+
+  // ═══ 爆发流（热血 / 狂暴战 / 内卷 / 速攻流） ═══
+  burst: {
+    openers: [
+      '怒吼一声，全身的力量如火山般喷涌而出——',
+      '眼中燃起了熊熊战意，速度骤然暴涨——',
+      '不顾一切地向前猛冲，气势如虹——',
+      '将所有的能量集中在一瞬间，爆发——',
+    ],
+    heavyOpeners: [
+      '"还不够！远远不够！！"——力量还在攀升——',
+      '燃烧吧！将一切都赌在这一击上——',
+    ],
+    defenseOpeners: [
+      '勉强压制住继续猛攻的冲动，快速调整：',
+      '喘着粗气稳住了身形，在狂暴中找回了一丝理智——',
+    ],
+    attackFlavors: [
+      '"{skill}"——快如闪电，猛如雷霆！',
+      '"{skill}"：没有任何犹豫，只有纯粹的冲击力',
+      '使出了"{skill}"，速度快到只留下一道残影',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！这是燃烧灵魂的一击！！',
+      '"{skill}"——已经超越了极限，进入了狂暴状态！',
+    ],
+    reactions: [
+      '被这暴风骤雨般的攻势打得连连后退',
+      '根本来不及防御——太快了！太猛了！',
+      '在如此狂暴的攻势面前，任何技巧都显得苍白无力',
+    ],
+    heavyReactions: [
+      '完全被打懵了——感觉被一头狂奔的犀牛正面撞上',
+      '五脏六腑都在震颤，这一击的余波久久不散',
+    ],
+    healFlavors: [
+      '用燃烧的意志强行压下了伤痛——战斗还没有结束！',
+      '大口喘着气，但眼中的火焰丝毫未减',
+    ],
+    critBonus: '极限爆发！这一击的力量已经超出了常理！',
+    mishapDesc: '冲得太猛了，脚步一个踉跄……力量泄了大半',
+    selfDmgDesc: '超越极限的代价——身体发出了不堪重负的悲鸣',
+    blockedDesc: '虽然势头很猛，但对手也架起了最坚固的防线',
+  },
+
+  // ═══ 默认通用风格（无匹配标签时使用） ═══
+  default: {
+    openers: [
+      '目光一凝，果断出手——',
+      '抓住时机，毫不犹豫地——',
+      '沉声一喝，全力出击——',
+    ],
+    heavyOpeners: [
+      '将全部力量灌注于一点——',
+      '赌上一切，发出至强一击——',
+    ],
+    defenseOpeners: [
+      '稳住身形，调整呼吸：',
+      '退后一步，进入了防御状态：',
+    ],
+    attackFlavors: [
+      '"{skill}"——干脆利落的一击',
+      '"{skill}"：中规中矩但十分有效',
+    ],
+    heavyFlavors: [
+      '"{skill}"！！石破天惊的强力一击！',
+    ],
+    reactions: [
+      '吃痛闷哼一声，身形微微晃动',
+      '咬牙顶住了这一击，但嘴角抽搐了一下',
+    ],
+    heavyReactions: [
+      '被这雷霆万钧的一击打得几乎站不稳脚跟',
+    ],
+    healFlavors: [
+      '缓过一口气，状态正在稳步回升',
+      '稳住了阵脚，伤势在以肉眼可见的速度愈合',
+    ],
+    critBonus: '这一击效果拔群！',
+    mishapDesc: '然而出手的角度稍有偏差，威力不如预期',
+    selfDmgDesc: '用力过猛，自己也受到了反震',
+    blockedDesc: '对手的防御抵消了部分威力',
+  },
+};
+
+// ═══════════════════════════════════════════
+// 叙述风格检测：根据角色标签和战斗风格匹配文本素材
+// ═══════════════════════════════════════════
+
+// ---- 根据角色的标签和 battleStyle 决定使用哪种叙述风格 ----
+function detectNarrationStyle(character) {
+  const tags = character.tagLabels || [];
+
+  // 按优先级检测特定标签（独特风格优先）
+  if (tags.includes('耄耋'))   return 'catStyle';    // 猫猫风格最独特
+  if (tags.includes('嘴毒'))   return 'sharpTongue'; // 毒舌风格辨识度极高
+  if (tags.includes('腹黑'))   return 'mindGames';   // 腹黑 → 心理战
+  if (tags.includes('社恐'))   return 'abstract';    // 社恐 → 抽象流
+  if (tags.includes('躺平'))   return 'abstract';    // 躺平 → 抽象流
+  if (tags.includes('摆烂'))   return 'abstract';    // 摆烂 → 抽象流
+  if (tags.includes('绝绝子')) return 'confident';   // 绝绝子 → 自信压制
+  if (tags.includes('温柔'))   return 'defensive';   // 温柔 → 稳健防守
+  if (tags.includes('傲娇'))   return 'sharpTongue'; // 傲娇 → 偏毒舌（口是心非的犀利）
+  if (tags.includes('热血'))   return 'burst';       // 热血 → 爆发流
+
+  // 根据 battleStyle 兜底
+  const style = character.battleStyle || 'balanced';
+  if (style === 'aggressive') return 'burst';
+  if (style === 'defensive')  return 'defensive';
+  if (style === 'tricky')     return 'mindGames';
+
+  return 'default';
+}
+
+// ═══════════════════════════════════════════
+// 战斗叙述生成器：将简单的数值结算包装成有角色感的文本
+// 不改变任何战斗结果，只负责"怎么说"
+// ═══════════════════════════════════════════
+function generateBattleNarration(attacker, defender, action, result) {
+  const styleId = detectNarrationStyle(attacker);
+  const nar = NARRATION[styleId] || NARRATION.default;
+
+  // 确定角色名着色：红方 hit 类，蓝方 def 类
+  const isP1 = (attacker === battleState.p1);
+  const actorClass = isP1 ? 'hit' : 'def';
+  const targetClass = isP1 ? 'def' : 'hit';
+  const actorName = `<span class="${actorClass}">${attacker.name}</span>`;
+  const targetName = `<span class="${targetClass}">${defender.name}</span>`;
+
+  const parts = [];
+
+  if (action.isHeal) {
+    // ═══ 治疗/防御型行动 ═══
+    const opener = pick(nar.defenseOpeners);
+    parts.push(`<span class="narration-action">${actorName} ${opener}<b>【${action.name}】</b></span>`);
+
+    if (result.heal > 0) {
+      const healFlavor = pick(nar.healFlavors);
+      parts.push(`<span class="narration-reaction">${healFlavor}</span>`);
+    }
+
+    const statusText = result.gainedBlocking ? '并进入了<span class="heal">防御姿态</span>（下次受伤减半）' : '';
+    parts.push(`<div class="narration-result">—— <span class="heal">恢复 <b>${result.heal}</b> 点生命</span>！${statusText} ${actorName} 剩余 <b>${Math.max(0, attacker.hp)}</b> HP</div>`);
+
+  } else {
+    // ═══ 攻击型行动 ═══
+    const isRisky = (action.riskClass === 'risk-high' || action.riskClass === 'risk-extreme');
+    const opener = pick(isRisky ? (nar.heavyOpeners || nar.openers) : nar.openers);
+    const flavorTemplates = isRisky ? (nar.heavyFlavors || nar.attackFlavors) : nar.attackFlavors;
+    const flavorText = fill(pick(flavorTemplates), { skill: action.name });
+
+    // 起手 + 技能表现
+    parts.push(`<span class="narration-action">${actorName} ${opener}${flavorText}。</span>`);
+
+    // 对方反应（有伤害时才写）
+    if (result.damage > 0) {
+      const isBigHit = isRisky && result.damage >= 18;
+      const reaction = pick(isBigHit ? (nar.heavyReactions || nar.reactions) : nar.reactions);
+      parts.push(`<span class="narration-reaction">${targetName} ${reaction}。</span>`);
+    }
+
+    // 特殊效果标注
+    const effects = [];
+    if (result.crit && nar.critBonus) {
+      effects.push(`<span class="narration-effect crit">✨ ${nar.critBonus}</span>`);
+    }
+    if (result.mishap && nar.mishapDesc) {
+      effects.push(`<span class="narration-effect mishap">${nar.mishapDesc}</span>`);
+    }
+    if (result.blocked && nar.blockedDesc) {
+      effects.push(`<span class="narration-effect block">🛡️ ${nar.blockedDesc}</span>`);
+    }
+    if (result.gainedBlocking) {
+      effects.push(`<span class="narration-effect block">🛡️ ${actorName.replace(/<[^>]*>/g,'')} 进入防御姿态</span>`);
+    }
+    if (effects.length > 0) {
+      parts.push(effects.join(' '));
+    }
+
+    // 数值结算行
+    if (result.damage > 0) {
+      parts.push(`<div class="narration-result">—— 造成 <span class="dmg"><b>${result.damage}</b> 点伤害</span>！${targetName} 剩余 <b>${Math.max(0, result.defenderHpAfter)}</b> HP</div>`);
+    }
+    if (result.selfDamage > 0) {
+      parts.push(`<div class="narration-result">—— <span class="warn">⚡ 反噬！自身受到 <b>${result.selfDamage}</b> 点伤害</span></div>`);
+      if (nar.selfDmgDesc) {
+        parts.push(`<span class="narration-reaction">（${nar.selfDmgDesc}）</span>`);
+      }
+    }
+  }
+
+  return parts.join('<br>');
+}
+
+// ═══════════════════════════════════════════
+// 通用行动
 // ═══════════════════════════════════════════
 const GENERIC_ACTIONS = [
   {
@@ -719,7 +1238,6 @@ const GENERIC_ACTIONS = [
   },
 ];
 
-// ---- 给通用行动补充 getDamage / getHeal / getSelfDamage ----
 (function initGenericActions() {
   GENERIC_ACTIONS.forEach(a => {
     if (a.isHeal) {
@@ -733,9 +1251,6 @@ const GENERIC_ACTIONS = [
   });
 })();
 
-// ═══════════════════════════════════════════
-// 根据技能名构建行动对象（供标签技能使用）
-// ═══════════════════════════════════════════
 function createSkillAction(skillName) {
   const def = SKILL_DEFS[skillName];
   if (!def) return null;
@@ -767,20 +1282,18 @@ function createSkillAction(skillName) {
 }
 
 // ═══════════════════════════════════════════
-// 角色生成（整合关键词 + 标签）
+// 角色生成
 // ═══════════════════════════════════════════
 function generateCharacter(keywords, selectedTags) {
   const seed = simpleHash(keywords);
   const sr = (n) => seed % n;
 
-  // 第一步：基础数值
   let hp  = 85 + (seed % 41);
   let atk = 18 + (seed % 17);
   let def = 6  + (seed % 13);
   let foundTraits = [];
   let nameParts = [];
 
-  // 第二步：扫描输入文本中的关键词
   const kwLower = keywords.toLowerCase();
   for (const [kw, data] of Object.entries(KEYWORDS)) {
     if (keywords.includes(kw)) {
@@ -792,7 +1305,6 @@ function generateCharacter(keywords, selectedTags) {
     }
   }
 
-  // 兜底
   if (foundTraits.length === 0) {
     const genericTraits = ['勇猛','坚韧','敏捷','智慧','力量','技巧','专注','无畏','冷静','精准'];
     const genericNames  = ['斗士','战士','勇者','武者','角斗士','挑战者'];
@@ -802,7 +1314,6 @@ function generateCharacter(keywords, selectedTags) {
 
   foundTraits = [...new Set(foundTraits)].slice(0, 3);
 
-  // 第三步：应用标签的 statModifiers（累加所有选中标签的加成）
   let skillHints = [];
   let tagLabels = [];
   let battleStyle = 'balanced';
@@ -819,11 +1330,9 @@ function generateCharacter(keywords, selectedTags) {
         skillHints.push(...tag.skillHints);
       }
       tagLabels.push(tag.label);
-      // 收集 hiddenPrompt（内部使用，不显示在角色卡上）
       if (tag.hiddenPrompt) {
         hiddenPrompt += (hiddenPrompt ? '\n\n' : '') + '[' + tag.label + '] ' + tag.hiddenPrompt;
       }
-      // 战斗风格取最后一个"重标签"（战斗风格类）的值，否则取第一个
       if (tag.battleStyle) {
         if (tag.category === '战斗风格') {
           battleStyle = tag.battleStyle;
@@ -832,27 +1341,22 @@ function generateCharacter(keywords, selectedTags) {
         }
       }
     }
-    // 去重 skillHints，保留顺序
     skillHints = [...new Set(skillHints)];
   }
 
-  // 第四步：确保数值在合理范围
   hp  = Math.max(40, Math.min(180, hp));
   atk = Math.max(5,  Math.min(55,  atk));
   def = Math.max(1,  Math.min(30,  def));
 
-  // 第五步：生成名字
   const suffixes = ['者','王','使','灵','士','卫','兽','魂','神','魔'];
   const name = nameParts.length > 0
     ? nameParts.slice(0, 2).join('') + suffixes[sr(suffixes.length)]
     : '无名' + suffixes[sr(suffixes.length)];
 
-  // 如果标签中有"耄耋"，名字加入猫元素
   if (tagLabels.includes('耄耋')) {
     const catPrefixes = ['猫','喵','咪'];
     const catSuffixes = ['尊','侠','灵'];
     const catName = catPrefixes[sr(catPrefixes.length)] + catSuffixes[sr(catSuffixes.length)];
-    // 50% 概率用猫名
     if (seed % 2 === 0) {
       return { name: catName + name.slice(-1), hp, maxHp:hp, atk, def,
         traits: [...foundTraits, '猫系','佛系'].slice(0,3),
@@ -876,19 +1380,17 @@ let battleState = {
   isActive: false,
   p1Blocking: false,
   p2Blocking: false,
-  currentActions: [],  // 当前回合生成的行动选项（供 onPlayerAction 查找）
+  currentActions: [],
 };
 
 // ═══════════════════════════════════════════
 // 行动生成
 // ═══════════════════════════════════════════
 
-// ---- 为指定角色生成本回合的 3 个行动选项 ----
 function generateActionsForChar(character) {
   const skillHints = character.skillHints || [];
   let actions = [];
 
-  // 优先从标签技能中选取 1~2 个（让标签真正影响战斗）
   if (skillHints.length > 0) {
     const shuffled = [...skillHints].sort(() => Math.random() - 0.5);
     const numSkills = Math.min(2, shuffled.length);
@@ -898,7 +1400,6 @@ function generateActionsForChar(character) {
     }
   }
 
-  // 剩余空位用通用行动填充
   const remaining = 3 - actions.length;
   const shuffledGeneric = [...GENERIC_ACTIONS].sort(() => Math.random() - 0.5);
   for (let i = 0; i < remaining; i++) {
@@ -908,13 +1409,11 @@ function generateActionsForChar(character) {
   return actions.sort(() => Math.random() - 0.5);
 }
 
-// ---- AI 为蓝方选择行动（受 battleStyle 影响） ----
 function aiChooseAction() {
   const char = battleState.p2;
   const hpPercent = char.hp / char.maxHp;
   const style = char.battleStyle || 'balanced';
 
-  // 构建 AI 的行动池：通用行动 + 标签技能
   let pool = [...GENERIC_ACTIONS];
   if (char.skillHints) {
     for (const hint of char.skillHints) {
@@ -923,29 +1422,23 @@ function aiChooseAction() {
     }
   }
 
-  // 根据战斗风格调整选取策略
   if (style === 'aggressive') {
-    // 激进风格：几乎不防御，除非濒死
     if (hpPercent > 0.2 || Math.random() < 0.7) {
       pool = pool.filter(a => !a.isHeal);
     }
-    // 偏好高风险行动
     if (Math.random() < 0.35) {
       const risky = pool.filter(a => a.riskClass === 'risk-high' || a.riskClass === 'risk-extreme');
       if (risky.length > 0) return risky[Math.floor(Math.random() * risky.length)];
     }
   } else if (style === 'defensive') {
-    // 防御风格：血量低于一半时有较高概率防御
     if (hpPercent < 0.5 && Math.random() < 0.55) {
       const heals = pool.filter(a => a.isHeal);
       if (heals.length > 0) return heals[Math.floor(Math.random() * heals.length)];
     }
-    // 避免使用极高风险行动
     if (hpPercent < 0.4) {
       pool = pool.filter(a => a.riskClass !== 'risk-extreme');
     }
   } else if (style === 'tricky') {
-    // 诡诈风格：偏好高风险高回报和精准打击
     if (Math.random() < 0.4) {
       const tricky = pool.filter(a =>
         a.riskClass === 'risk-high' || a.riskClass === 'risk-extreme' || a.riskClass === 'risk-mid'
@@ -953,13 +1446,12 @@ function aiChooseAction() {
       if (tricky.length > 0) return tricky[Math.floor(Math.random() * tricky.length)];
     }
   }
-  // balanced 或其他：完全随机
 
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 // ═══════════════════════════════════════════
-// 执行行动
+// 执行行动（核心结算，不受叙述系统影响）
 // ═══════════════════════════════════════════
 function executeAction(attacker, defender, action, isBlocking) {
   const result = {
@@ -1013,13 +1505,11 @@ function getHpClass(hp, maxHp) {
   return 'low';
 }
 
-// ---- 渲染角色卡 ----
 function renderCard(char, side) {
   const colorClass = side === 'red' ? 'red' : 'blue';
   const hpPct = Math.max(0, Math.round((char.hp / char.maxHp) * 100));
   const hpClass = getHpClass(char.hp, char.maxHp);
   const deadClass = char.hp <= 0 ? 'dead' : '';
-  // 标签显示（不显示 hiddenPrompt）
   const tagHtml = (char.tagLabels && char.tagLabels.length > 0)
     ? '<div class="card-tags">' + char.tagLabels.map(l => {
         const cat = getTagCategory(l);
@@ -1070,28 +1560,9 @@ function addLog(html) {
   logPanel.scrollTop = logPanel.scrollHeight;
 }
 
-function logActionResult(result, actorLabel) {
-  const parts = [];
-  if (result.heal > 0) {
-    parts.push(`<span class="${actorLabel}">${result.attackerName}</span> 使用 <b>【${result.actionName}】</b>，<span class="heal">恢复 ${result.heal} 点生命</span>，并进入防御姿态`);
-  }
-  if (result.damage > 0) {
-    let dmgText = `造成 <b>${result.damage}</b> 点伤害`;
-    if (result.crit) dmgText += ' <span class="crit">(致命暴击!)</span>';
-    if (result.mishap) dmgText += ' <span class="warn">(失误! 伤害降低)</span>';
-    if (result.blocked) dmgText += ' <span class="heal">(防御姿态减免)</span>';
-    parts.push(`<span class="${actorLabel}">${result.attackerName}</span> 使用 <b>【${result.actionName}】</b>，${dmgText}，<span class="def">${result.defenderName}</span> 剩余 <b>${Math.max(0, result.defenderHpAfter)}</b> HP`);
-  }
-  if (result.selfDamage > 0) {
-    parts.push(`<span class="warn">反噬! ${result.attackerName} 受到 ${result.selfDamage} 点自伤</span>`);
-  }
-  return parts.join('<br>');
-}
-
 function renderActions(actions) {
   const grid = document.getElementById('actionsGrid');
   grid.innerHTML = actions.map(a => {
-    // 标签技能显示技能来源
     const sourceTag = a.isSkill
       ? `<span class="act-source">🏷️ 标签技能</span>`
       : '';
@@ -1120,27 +1591,22 @@ function updateRoundInfo() {
 // 标签交互系统
 // ═══════════════════════════════════════════
 
-// 当前编辑目标 'a' 或 'b'，以及各自的已选标签
 let activeTarget = 'a';
 let selectedTagsA = [];
 let selectedTagsB = [];
 
-// ---- 根据标签 label 查找其 category ----
 function getTagCategory(label) {
   const tag = TAG_LIBRARY.find(t => t.label === label);
   return tag ? tag.category : '';
 }
 
-// ---- 切换当前编辑角色 ----
 function setActiveTarget(target) {
   activeTarget = target;
   document.getElementById('inputCardA').classList.toggle('active', target === 'a');
   document.getElementById('inputCardB').classList.toggle('active', target === 'b');
-  // 刷新标签按钮的选中状态
   renderAllTags();
 }
 
-// ---- 点击标签：添加到当前角色（已选中则移除） ----
 function toggleTag(tagId) {
   const tag = TAG_LIBRARY.find(t => t.id === tagId);
   if (!tag) return;
@@ -1149,36 +1615,21 @@ function toggleTag(tagId) {
   const existingIdx = targetArray.findIndex(t => t.id === tagId);
 
   if (existingIdx >= 0) {
-    // 已选中 → 移除
     targetArray.splice(existingIdx, 1);
   } else {
-    // 未选中 → 添加（保存完整标签对象，含 hiddenPrompt）
     targetArray.push({ ...tag });
   }
 
-  // 更新输入框文字：将标签 label 追加到输入框
-  const inputId = activeTarget === 'a' ? 'p1Input' : 'p2Input';
-  const input = document.getElementById(inputId);
-  const currentKw = input.value.trim();
-  const allTagLabels = targetArray.map(t => t.label);
-  // 如果输入框为空，直接填入标签；否则用逗号追加
-  if (!currentKw) {
-    input.value = allTagLabels.join('、');
-  }
-  // 注意：如果用户手动输入了关键词，标签文字也会追加到输入框末尾方便查看
-
-  // 刷新 UI
+  // 标签只更新 selectedTags 数组，不修改自由输入框
   renderAllTags();
   renderSelectedTags();
 }
 
-// ---- 渲染标签库（按类别分组，可折叠） ----
 function renderAllTags() {
   const container = document.getElementById('tagCategories');
   const currentSelected = activeTarget === 'a' ? selectedTagsA : selectedTagsB;
   const selectedIds = new Set(currentSelected.map(t => t.id));
 
-  // 按类别分组
   const categories = {};
   for (const tag of TAG_LIBRARY) {
     if (!categories[tag.category]) categories[tag.category] = [];
@@ -1186,7 +1637,6 @@ function renderAllTags() {
   }
 
   const catNames = Object.keys(categories);
-  // 默认展开第一个类别
   container.innerHTML = catNames.map((cat, idx) => {
     const tags = categories[cat];
     const collapsedClass = idx === 0 ? '' : 'collapsed';
@@ -1208,12 +1658,10 @@ function renderAllTags() {
   }).join('');
 }
 
-// ---- 折叠/展开分类 ----
 function toggleCategory(header) {
   header.classList.toggle('collapsed');
 }
 
-// ---- 渲染两个输入卡下方的已选标签 ----
 function renderSelectedTags() {
   const renderTagsFor = (target, containerId) => {
     const tags = target === 'a' ? selectedTagsA : selectedTagsB;
@@ -1230,7 +1678,6 @@ function renderSelectedTags() {
   renderTagsFor('b', 'selectedTagsB');
 }
 
-// ---- 移除已选标签 ----
 function removeTag(tagId, target) {
   if (target === 'a') {
     selectedTagsA = selectedTagsA.filter(t => t.id !== tagId);
@@ -1241,7 +1688,6 @@ function removeTag(tagId, target) {
   renderSelectedTags();
 }
 
-// ---- 页面初始化时渲染标签库 ----
 (function initTagUI() {
   renderAllTags();
   renderSelectedTags();
@@ -1301,7 +1747,7 @@ function endBattle(p1Dead, p2Dead) {
   updateCards();
 }
 
-// ---- 玩家选择行动 ----
+// ---- 玩家选择行动（核心回合处理，已接入叙述系统） ----
 function onPlayerAction(actionId) {
   if (!battleState.isActive) return;
   disableActions();
@@ -1311,7 +1757,7 @@ function onPlayerAction(actionId) {
 
   addLog(`<div class="round-title">—— 第 ${battleState.currentRound} 回合 ——</div>`);
 
-  // 红方（玩家）行动
+  // 红方（玩家）行动 —— 结算由 executeAction 负责，叙述由 generateBattleNarration 负责
   const result1 = executeAction(battleState.p1, battleState.p2, action, battleState.p2Blocking);
 
   if (result1.damage > 0) {
@@ -1328,16 +1774,17 @@ function onPlayerAction(actionId) {
     battleState.p1.hp = Math.max(0, battleState.p1.hp - result1.selfDamage);
   }
 
-  addLog(logActionResult(result1, 'hit'));
+  // 用新的叙述系统生成日志文本
+  addLog(generateBattleNarration(battleState.p1, battleState.p2, action, result1));
   updateCards();
 
   if (battleState.p2.hp <= 0) {
-    addLog(`<b>${battleState.p2.name} 被击倒了!</b>`);
+    addLog(`<span class="knockout">💥 ${battleState.p2.name} 被击倒了!</span>`);
     checkBattleEnd();
     return;
   }
   if (battleState.p1.hp <= 0) {
-    addLog(`<b>${battleState.p1.name} 因反噬倒下了!</b>`);
+    addLog(`<span class="knockout">💥 ${battleState.p1.name} 因反噬倒下了!</span>`);
     checkBattleEnd();
     return;
   }
@@ -1361,18 +1808,17 @@ function onPlayerAction(actionId) {
       battleState.p2.hp = Math.max(0, battleState.p2.hp - result2.selfDamage);
     }
 
-    addLog(logActionResult(result2, 'def'));
+    addLog(generateBattleNarration(battleState.p2, battleState.p1, aiAction, result2));
     updateCards();
 
-    if (battleState.p1.hp <= 0) addLog(`<b>${battleState.p1.name} 被击倒了!</b>`);
-    if (battleState.p2.hp <= 0) addLog(`<b>${battleState.p2.name} 因反噬倒下了!</b>`);
+    if (battleState.p1.hp <= 0) addLog(`<span class="knockout">💥 ${battleState.p1.name} 被击倒了!</span>`);
+    if (battleState.p2.hp <= 0) addLog(`<span class="knockout">💥 ${battleState.p2.name} 因反噬倒下了!</span>`);
 
     if (checkBattleEnd()) return;
     setTimeout(() => proceedToNextRound(), 1000);
   }, 700);
 }
 
-// ---- 进入下一回合 ----
 function proceedToNextRound() {
   battleState.p1Blocking = false;
   battleState.p2Blocking = false;
@@ -1382,7 +1828,6 @@ function proceedToNextRound() {
 
   updateRoundInfo();
 
-  // 为角色A（玩家）生成行动选项，优先使用标签技能
   const actions = generateActionsForChar(battleState.p1);
   battleState.currentActions = actions;
   renderActions(actions);
@@ -1403,7 +1848,6 @@ function startBattle() {
     return;
   }
 
-  // 生成角色：关键词 + 各自选中的标签
   const p1 = generateCharacter(p1kw, selectedTagsA);
   const p2 = generateCharacter(p2kw, selectedTagsB);
 
