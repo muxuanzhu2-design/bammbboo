@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI斗蛐蛐 v0.04</title>
+<title>AI斗蛐蛐 v0.05</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -186,6 +186,17 @@ h1 {
 .btn.pvp-btn { background: #ddd; color: #999; cursor: not-allowed; font-size: 16px; padding: 14px 32px; }
 .btn.pvp-btn:hover { background: #ddd; }
 
+/* ---- 加载提示 ---- */
+.loading-hint {
+  display: none;
+  text-align: center;
+  color: #c4a882;
+  font-size: 14px;
+  margin-bottom: 16px;
+  letter-spacing: 2px;
+}
+.loading-hint.show { display: block; }
+
 /* ---- 回合信息 ---- */
 .round-info { display: none; text-align: center; margin-bottom: 20px; font-size: 20px; font-weight: bold; color: #5a3e2b; letter-spacing: 2px; }
 .round-info.show { display: block; }
@@ -205,7 +216,12 @@ h1 {
 .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; }
 .card.red::before  { background: linear-gradient(90deg, #e74c3c, #f39c12); }
 .card.blue::before { background: linear-gradient(90deg, #3498db, #2ecc71); }
-.card .name { font-size: 22px; font-weight: bold; color: #333; margin: 8px 0 12px; }
+.card .name { font-size: 22px; font-weight: bold; color: #333; margin: 8px 0 4px; }
+/* 角色描述 */
+.card .char-desc {
+  font-size: 13px; color: #999; margin-bottom: 12px;
+  line-height: 1.6; font-style: italic;
+}
 .card .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .card .stat { background: #f9f7f4; border-radius: 8px; padding: 10px 14px; }
 .card .stat .label { font-size: 12px; color: #aaa; }
@@ -325,6 +341,23 @@ h1 {
 .log-entry .narration-result .heal { color: #2ecc71; }
 .log-entry .narration-result .warn { color: #8e44ad; }
 
+/* ---- LLM 叙述单独样式 ---- */
+.log-entry .llm-narration {
+  color: #444;
+  line-height: 1.9;
+  font-size: 14px;
+  padding: 8px 0;
+}
+/* 结算数据行（LLM 叙述后的小字补充） */
+.log-entry .llm-result-data {
+  font-size: 12px;
+  color: #aaa;
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+.log-entry .llm-result-data .dmg  { color: #e74c3c; font-weight: bold; }
+.log-entry .llm-result-data .heal { color: #2ecc71; font-weight: bold; }
+
 /* 词汇着色（保留旧版兼容） */
 .log-entry .hit { color: #e74c3c; font-weight: bold; }
 .log-entry .def { color: #3498db; font-weight: bold; }
@@ -362,7 +395,7 @@ h1 {
 </head>
 <body>
 <div class="container">
-  <h1>AI 斗蛐蛐 v0.04</h1>
+  <h1>AI 斗蛐蛐 v0.05</h1>
 
   <div class="input-area">
     <div class="input-card active" id="inputCardA" onclick="setActiveTarget('a')">
@@ -389,6 +422,9 @@ h1 {
     <button class="btn pvp-btn" disabled>双人对战模式：开发中</button>
   </div>
 
+  <!-- LLM 加载提示 -->
+  <div class="loading-hint" id="loadingHint">🤖 AI 正在生成角色...</div>
+
   <div class="arena" id="arena">
     <div class="round-info" id="roundInfo"></div>
     <div class="battlefield" id="battlefield"></div>
@@ -403,7 +439,13 @@ h1 {
 
 <script>
 // ═══════════════════════════════════════════
-// 工具函数
+// 1. 配置
+// ═══════════════════════════════════════════
+// 后端地址：如果你把 server.js 部署到其他地址，修改这里即可
+const API_BASE = 'http://localhost:3001';
+
+// ═══════════════════════════════════════════
+// 2. 工具函数
 // ═══════════════════════════════════════════
 
 function simpleHash(str) {
@@ -426,7 +468,164 @@ function fill(tpl, vars) {
 }
 
 // ═══════════════════════════════════════════
-// 关键词词典
+// 3. API 调用辅助函数
+// 所有 API 调用都带 try/catch，失败时返回 null
+// 调用方收到 null 时应使用本地模板兜底
+// ═══════════════════════════════════════════
+
+// ---- 显示/隐藏加载提示 ----
+function showLoading(msg) {
+  const el = document.getElementById('loadingHint');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+function hideLoading() {
+  document.getElementById('loadingHint').classList.remove('show');
+}
+
+// ---- 通用 API 调用 ----
+async function apiCall(endpoint, data) {
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.error || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+// ---- 调用后端生成角色卡 ----
+// 输入：关键词字符串 + 标签数组
+// 输出：角色对象（字段已映射为内部命名 atk/def）
+async function apiGenerateCharacter(keywords, selectedTags) {
+  const llmCard = await apiCall('/api/generate-character', { keywords, selectedTags });
+  // 将 LLM 返回的 attack/defense 映射为内部使用的 atk/def
+  return {
+    name:        llmCard.name || '无名斗士',
+    description: llmCard.description || '',
+    hp:          llmCard.hp || 100,
+    maxHp:       llmCard.maxHp || llmCard.hp || 100,
+    atk:         llmCard.attack || 20,       // LLM 字段名 → 内部字段名
+    def:         llmCard.defense || 10,
+    creativity:  llmCard.creativity || 10,
+    stability:   llmCard.stability || 10,
+    traits:      llmCard.traits || [],
+    skillHints:  llmCard.skillHints || [],
+    tagLabels:   llmCard.tagLabels || [],
+    battleStyle: llmCard.battleStyle || 'balanced',
+    isLLMGenerated: true,                    // 标记为 AI 生成
+  };
+}
+
+// ---- 调用后端生成行动选项 ----
+// 输入：当前行动角色、敌方角色、回合数、战斗日志摘要
+// 输出：3 个 LLM 行动选项（raw，还没转成 game action）
+async function apiGenerateActions(character, enemy, round, logSummary) {
+  const data = await apiCall('/api/generate-actions', {
+    character, enemy, round, logSummary,
+  });
+  return data.actions || [];
+}
+
+// ---- 调用后端生成战斗叙述 ----
+// 输入：攻击方、防御方、行动对象、结算结果
+// 输出：中文战斗叙述字符串
+async function apiGenerateNarration(attacker, defender, action, result) {
+  const data = await apiCall('/api/generate-narration', {
+    attacker, defender, action, result,
+  });
+  return data.narration || '';
+}
+
+// ═══════════════════════════════════════════
+// 4. LLM 行动 → 游戏行动 映射
+// LLM 只负责行动的"皮"（名字、描述、类型、风险）
+// 程序根据 type + risk 自动匹配伤害公式，保持结算严谨
+// ═══════════════════════════════════════════
+
+// ---- 根据 action type 和 risk 选 emoji ----
+function getEmojiForActionType(type, risk) {
+  if (type === 'defense') return '🛡️';
+  if (type === 'attack') {
+    if (risk === 'low') return '⚔️';
+    if (risk === 'medium') return '⚡';
+    return '💥';
+  }
+  // special
+  if (risk === 'low') return '🎯';
+  if (risk === 'medium') return '✨';
+  return '🔥';
+}
+
+// ---- 将 LLM 返回的行动选项转为游戏可用的 action 对象 ----
+// LLM 行动：{ title, description, type, risk, style }
+// 游戏行动：{ id, name, emoji, risk, riskClass, desc, isHeal, getDamage/getHeal, ... }
+function mapLLMActionToGameAction(llmAction) {
+  const { title, description, type, risk } = llmAction;
+
+  // risk 显示文字映射
+  const riskLabelMap = { low: '低', medium: '中', high: '高' };
+  const riskClassMap  = { low: 'risk-low', medium: 'risk-mid', high: 'risk-high' };
+
+  const riskLabel = riskLabelMap[risk] || '中';
+  const riskClass = riskClassMap[risk] || 'risk-mid';
+
+  let formula = 'standard';
+  let isHeal = false;
+  let grantsBlocking = false;
+
+  if (type === 'defense') {
+    // 防御型 → 治疗 + 防御姿态
+    isHeal = true;
+    grantsBlocking = true;
+    formula = 'heal';
+  } else if (type === 'attack') {
+    // 攻击型 → 根据 risk 选伤害公式
+    if (risk === 'low')      formula = 'standard';
+    else if (risk === 'high') formula = 'berserk';
+    else                      formula = 'heavy';
+  } else {
+    // 特殊型 → 更灵活，有暴击潜力
+    if (risk === 'low')      formula = 'precise';
+    else if (risk === 'high') formula = 'heavy';   // 高风险特殊 = 重击
+    else                      formula = 'speed';    // 中风险特殊 = 速攻
+  }
+
+  // 构造游戏 action 对象
+  const action = {
+    id: 'llm_' + Math.random().toString(36).slice(2, 8),
+    name: title,
+    emoji: getEmojiForActionType(type, risk),
+    risk: riskLabel,
+    riskClass: riskClass,
+    desc: description,
+    isHeal: isHeal,
+    isSkill: false,
+    isLLM: true,          // 标记来自 LLM
+    grantsBlocking: grantsBlocking,
+    type: type,           // 保留原始 type，叙述时有用
+  };
+
+  // ---- 挂载伤害/治疗计算函数 ----
+  if (isHeal) {
+    action.getHeal = function(atk, def) { return FORMULAS.heal(null, def); };
+  } else {
+    action.getDamage = function(atk, def) { return FORMULAS[formula](atk, def); };
+    if (formula === 'berserk') {
+      action.getSelfDamage = function(maxHp) {
+        return Math.floor(maxHp * (0.08 + Math.random() * 0.08));
+      };
+    }
+  }
+
+  return action;
+}
+
+// ═══════════════════════════════════════════
+// 5. 关键词词典（本地模板使用）
 // ═══════════════════════════════════════════
 const KEYWORDS = {
   '龙':  { hp:15, atk:6, def:2, names:['龙','鳞','啸','炎','苍','渊'], traits:['龙裔','龙息','鳞甲'] },
@@ -453,7 +652,7 @@ const KEYWORDS = {
 };
 
 // ═══════════════════════════════════════════
-// 标签库
+// 6. 标签库
 // ═══════════════════════════════════════════
 const TAG_LIBRARY = [
   // ===== MBTI =====
@@ -638,7 +837,7 @@ const TAG_LIBRARY = [
 ];
 
 // ═══════════════════════════════════════════
-// 伤害公式模板
+// 7. 伤害公式模板
 // ═══════════════════════════════════════════
 const FORMULAS = {
   standard: function(atk, def) {
@@ -681,7 +880,7 @@ const FORMULAS = {
 };
 
 // ═══════════════════════════════════════════
-// 技能定义
+// 8. 技能定义（本地模板使用）
 // ═══════════════════════════════════════════
 const SKILL_DEFS = {
   '深度洞察': ['🔍','低','risk-low', '用敏锐直觉洞察对手破绽，精准出手', 'precise',false,false],
@@ -728,12 +927,10 @@ const SKILL_DEFS = {
 };
 
 // ═══════════════════════════════════════════
-// 战斗叙述素材库 —— 按风格分类的文本模板
-// 每种风格包含：起手、技能表现、对方反应、特殊效果等子类
+// 9. 战斗叙述素材库（本地模板，API 失败时兜底）
 // ═══════════════════════════════════════════
 const NARRATION = {
 
-  // ═══ 嘴毒 / 语言攻击 ═══
   sharpTongue: {
     openers: [
       '冷笑一声，犀利的话语如刀锋般划出——',
@@ -785,7 +982,6 @@ const NARRATION = {
     blockedDesc: '好在对方有所防备，语言攻击的威力被抵消了大半',
   },
 
-  // ═══ 心理战（腹黑 / 控制流 / tricky） ═══
   mindGames: {
     openers: [
       '微微一笑，眼中闪过一丝深不可测的光芒——',
@@ -833,7 +1029,6 @@ const NARRATION = {
     blockedDesc: '对手似乎提前察觉到了意图，心理攻势的效果打了折扣',
   },
 
-  // ═══ 抽象流（社恐 / 躺平 / 摆烂 / 互联网梗） ═══
   abstract: {
     openers: [
       '用一种"我也不知道我在干嘛"的表情，随手一挥——',
@@ -878,7 +1073,6 @@ const NARRATION = {
     blockedDesc: '对方虽然没看懂，但本能地防了一下',
   },
 
-  // ═══ 自信压制（绝绝子 / ENTJ / ESTP / aggressive） ═══
   confident: {
     openers: [
       '自信满满地踏前一步，气场全开——',
@@ -922,7 +1116,6 @@ const NARRATION = {
     blockedDesc: '对手硬扛了一部分，没有被完全压制',
   },
 
-  // ═══ 猫猫 / 耄耋（重要：这是网红猫形象，不是老人） ═══
   catStyle: {
     openers: [
       '慵懒地伸了个懒腰，粉色的肉球轻轻按出——',
@@ -970,7 +1163,6 @@ const NARRATION = {
     blockedDesc: '对手好歹挡住了肉球的正面攻击，但萌力冲击还是穿透了防御',
   },
 
-  // ═══ 稳健防守（温柔 / ISTJ / 防反流 / defensive） ═══
   defensive: {
     openers: [
       '深吸一口气，摆出了滴水不漏的防御架势——',
@@ -1014,7 +1206,6 @@ const NARRATION = {
     blockedDesc: '对方的防御同样坚固，这一击未能完全奏效',
   },
 
-  // ═══ 爆发流（热血 / 狂暴战 / 内卷 / 速攻流） ═══
   burst: {
     openers: [
       '怒吼一声，全身的力量如火山般喷涌而出——',
@@ -1058,7 +1249,6 @@ const NARRATION = {
     blockedDesc: '虽然势头很猛，但对手也架起了最坚固的防线',
   },
 
-  // ═══ 默认通用风格（无匹配标签时使用） ═══
   default: {
     openers: [
       '目光一凝，果断出手——',
@@ -1098,44 +1288,30 @@ const NARRATION = {
   },
 };
 
-// ═══════════════════════════════════════════
-// 叙述风格检测：根据角色标签和战斗风格匹配文本素材
-// ═══════════════════════════════════════════
-
-// ---- 根据角色的标签和 battleStyle 决定使用哪种叙述风格 ----
 function detectNarrationStyle(character) {
   const tags = character.tagLabels || [];
-
-  // 按优先级检测特定标签（独特风格优先）
-  if (tags.includes('耄耋'))   return 'catStyle';    // 猫猫风格最独特
-  if (tags.includes('嘴毒'))   return 'sharpTongue'; // 毒舌风格辨识度极高
-  if (tags.includes('腹黑'))   return 'mindGames';   // 腹黑 → 心理战
-  if (tags.includes('社恐'))   return 'abstract';    // 社恐 → 抽象流
-  if (tags.includes('躺平'))   return 'abstract';    // 躺平 → 抽象流
-  if (tags.includes('摆烂'))   return 'abstract';    // 摆烂 → 抽象流
-  if (tags.includes('绝绝子')) return 'confident';   // 绝绝子 → 自信压制
-  if (tags.includes('温柔'))   return 'defensive';   // 温柔 → 稳健防守
-  if (tags.includes('傲娇'))   return 'sharpTongue'; // 傲娇 → 偏毒舌（口是心非的犀利）
-  if (tags.includes('热血'))   return 'burst';       // 热血 → 爆发流
-
-  // 根据 battleStyle 兜底
+  if (tags.includes('耄耋'))   return 'catStyle';
+  if (tags.includes('嘴毒'))   return 'sharpTongue';
+  if (tags.includes('腹黑'))   return 'mindGames';
+  if (tags.includes('社恐'))   return 'abstract';
+  if (tags.includes('躺平'))   return 'abstract';
+  if (tags.includes('摆烂'))   return 'abstract';
+  if (tags.includes('绝绝子')) return 'confident';
+  if (tags.includes('温柔'))   return 'defensive';
+  if (tags.includes('傲娇'))   return 'sharpTongue';
+  if (tags.includes('热血'))   return 'burst';
   const style = character.battleStyle || 'balanced';
   if (style === 'aggressive') return 'burst';
   if (style === 'defensive')  return 'defensive';
   if (style === 'tricky')     return 'mindGames';
-
   return 'default';
 }
 
-// ═══════════════════════════════════════════
-// 战斗叙述生成器：将简单的数值结算包装成有角色感的文本
-// 不改变任何战斗结果，只负责"怎么说"
-// ═══════════════════════════════════════════
-function generateBattleNarration(attacker, defender, action, result) {
+// ---- 本地模板叙述生成（API 失败时的兜底） ----
+function generateBattleNarrationLocal(attacker, defender, action, result) {
   const styleId = detectNarrationStyle(attacker);
   const nar = NARRATION[styleId] || NARRATION.default;
 
-  // 确定角色名着色：红方 hit 类，蓝方 def 类
   const isP1 = (attacker === battleState.p1);
   const actorClass = isP1 ? 'hit' : 'def';
   const targetClass = isP1 ? 'def' : 'hit';
@@ -1145,7 +1321,6 @@ function generateBattleNarration(attacker, defender, action, result) {
   const parts = [];
 
   if (action.isHeal) {
-    // ═══ 治疗/防御型行动 ═══
     const opener = pick(nar.defenseOpeners);
     parts.push(`<span class="narration-action">${actorName} ${opener}<b>【${action.name}】</b></span>`);
 
@@ -1158,23 +1333,19 @@ function generateBattleNarration(attacker, defender, action, result) {
     parts.push(`<div class="narration-result">—— <span class="heal">恢复 <b>${result.heal}</b> 点生命</span>！${statusText} ${actorName} 剩余 <b>${Math.max(0, attacker.hp)}</b> HP</div>`);
 
   } else {
-    // ═══ 攻击型行动 ═══
     const isRisky = (action.riskClass === 'risk-high' || action.riskClass === 'risk-extreme');
     const opener = pick(isRisky ? (nar.heavyOpeners || nar.openers) : nar.openers);
     const flavorTemplates = isRisky ? (nar.heavyFlavors || nar.attackFlavors) : nar.attackFlavors;
     const flavorText = fill(pick(flavorTemplates), { skill: action.name });
 
-    // 起手 + 技能表现
     parts.push(`<span class="narration-action">${actorName} ${opener}${flavorText}。</span>`);
 
-    // 对方反应（有伤害时才写）
     if (result.damage > 0) {
       const isBigHit = isRisky && result.damage >= 18;
       const reaction = pick(isBigHit ? (nar.heavyReactions || nar.reactions) : nar.reactions);
       parts.push(`<span class="narration-reaction">${targetName} ${reaction}。</span>`);
     }
 
-    // 特殊效果标注
     const effects = [];
     if (result.crit && nar.critBonus) {
       effects.push(`<span class="narration-effect crit">✨ ${nar.critBonus}</span>`);
@@ -1192,7 +1363,6 @@ function generateBattleNarration(attacker, defender, action, result) {
       parts.push(effects.join(' '));
     }
 
-    // 数值结算行
     if (result.damage > 0) {
       parts.push(`<div class="narration-result">—— 造成 <span class="dmg"><b>${result.damage}</b> 点伤害</span>！${targetName} 剩余 <b>${Math.max(0, result.defenderHpAfter)}</b> HP</div>`);
     }
@@ -1208,7 +1378,7 @@ function generateBattleNarration(attacker, defender, action, result) {
 }
 
 // ═══════════════════════════════════════════
-// 通用行动
+// 10. 通用行动（本地模板使用）
 // ═══════════════════════════════════════════
 const GENERIC_ACTIONS = [
   {
@@ -1282,9 +1452,10 @@ function createSkillAction(skillName) {
 }
 
 // ═══════════════════════════════════════════
-// 角色生成
+// 11. 角色生成 —— 本地模板（API 失败时兜底）
+// 保留 v0.04 的原始逻辑，新增 description/creativity/stability 字段
 // ═══════════════════════════════════════════
-function generateCharacter(keywords, selectedTags) {
+function generateCharacterLocal(keywords, selectedTags) {
   const seed = simpleHash(keywords);
   const sr = (n) => seed % n;
 
@@ -1294,7 +1465,6 @@ function generateCharacter(keywords, selectedTags) {
   let foundTraits = [];
   let nameParts = [];
 
-  const kwLower = keywords.toLowerCase();
   for (const [kw, data] of Object.entries(KEYWORDS)) {
     if (keywords.includes(kw)) {
       hp  += data.hp;
@@ -1317,7 +1487,6 @@ function generateCharacter(keywords, selectedTags) {
   let skillHints = [];
   let tagLabels = [];
   let battleStyle = 'balanced';
-  let hiddenPrompt = '';
 
   if (selectedTags && selectedTags.length > 0) {
     for (const tag of selectedTags) {
@@ -1330,9 +1499,6 @@ function generateCharacter(keywords, selectedTags) {
         skillHints.push(...tag.skillHints);
       }
       tagLabels.push(tag.label);
-      if (tag.hiddenPrompt) {
-        hiddenPrompt += (hiddenPrompt ? '\n\n' : '') + '[' + tag.label + '] ' + tag.hiddenPrompt;
-      }
       if (tag.battleStyle) {
         if (tag.category === '战斗风格') {
           battleStyle = tag.battleStyle;
@@ -1358,18 +1524,52 @@ function generateCharacter(keywords, selectedTags) {
     const catSuffixes = ['尊','侠','灵'];
     const catName = catPrefixes[sr(catPrefixes.length)] + catSuffixes[sr(catSuffixes.length)];
     if (seed % 2 === 0) {
-      return { name: catName + name.slice(-1), hp, maxHp:hp, atk, def,
-        traits: [...foundTraits, '猫系','佛系'].slice(0,3),
-        skillHints, tagLabels, battleStyle, hiddenPrompt };
+      return {
+        name: catName + name.slice(-1),
+        description: '一只拥有神秘力量的猫猫，以可爱外表迷惑对手，实则战斗力爆表。',
+        hp, maxHp: hp, atk, def,
+        creativity: 14, stability: 10,
+        traits: [...foundTraits, '猫系','佛系'].slice(0, 3),
+        skillHints, tagLabels, battleStyle,
+      };
     }
   }
 
-  return { name, hp, maxHp:hp, atk, def, traits:foundTraits,
-    skillHints, tagLabels, battleStyle, hiddenPrompt };
+  // 生成本地描述（没有 LLM 时的默认描述）
+  const descParts = [];
+  if (foundTraits.length > 0) descParts.push(foundTraits.join('、'));
+  if (battleStyle === 'aggressive') descParts.push('攻击性极强');
+  else if (battleStyle === 'defensive') descParts.push('擅长防御反击');
+  else if (battleStyle === 'tricky') descParts.push('战术灵活多变');
+  const description = descParts.length > 0
+    ? `拥有${descParts.join('，')}的斗士。`
+    : '一位神秘的斗士。';
+
+  return {
+    name, description, hp, maxHp: hp, atk, def,
+    creativity: 8 + (seed % 8),   // 本地生成一个固定值
+    stability: 8 + (seed % 8),
+    traits: foundTraits,
+    skillHints, tagLabels, battleStyle,
+  };
 }
 
 // ═══════════════════════════════════════════
-// 战斗全局状态
+// 12. 角色生成 —— 主入口（API 优先，失败时兜底）
+// ═══════════════════════════════════════════
+async function generateCharacter(keywords, selectedTags) {
+  try {
+    const char = await apiGenerateCharacter(keywords, selectedTags);
+    console.log(`✅ [API] 角色 "${char.name}" 生成成功`);
+    return char;
+  } catch (err) {
+    console.warn('⚠️  API 角色生成失败，使用本地模板:', err.message);
+    return generateCharacterLocal(keywords, selectedTags);
+  }
+}
+
+// ═══════════════════════════════════════════
+// 13. 战斗全局状态
 // ═══════════════════════════════════════════
 let battleState = {
   p1: null,
@@ -1384,10 +1584,9 @@ let battleState = {
 };
 
 // ═══════════════════════════════════════════
-// 行动生成
+// 14. 行动生成 —— 本地模板（API 失败时兜底）
 // ═══════════════════════════════════════════
-
-function generateActionsForChar(character) {
+function generateActionsForCharLocal(character) {
   const skillHints = character.skillHints || [];
   let actions = [];
 
@@ -1409,6 +1608,25 @@ function generateActionsForChar(character) {
   return actions.sort(() => Math.random() - 0.5);
 }
 
+// ═══════════════════════════════════════════
+// 15. 行动生成 —— 主入口（API 优先，失败时兜底）
+// ═══════════════════════════════════════════
+async function generateActionsForChar(character, enemy, round, logSummary) {
+  try {
+    const llmActions = await apiGenerateActions(character, enemy, round, logSummary);
+    // 将 LLM 行动映射为游戏可用 action 对象
+    const gameActions = llmActions.map(mapLLMActionToGameAction);
+    console.log(`✅ [API] 为 "${character.name}" 生成了 ${gameActions.length} 个行动`);
+    return gameActions;
+  } catch (err) {
+    console.warn('⚠️  API 行动生成失败，使用本地模板:', err.message);
+    return generateActionsForCharLocal(character);
+  }
+}
+
+// ═══════════════════════════════════════════
+// 16. AI 行动选择（本地逻辑，不依赖 API）
+// ═══════════════════════════════════════════
 function aiChooseAction() {
   const char = battleState.p2;
   const hpPercent = char.hp / char.maxHp;
@@ -1451,7 +1669,7 @@ function aiChooseAction() {
 }
 
 // ═══════════════════════════════════════════
-// 执行行动（核心结算，不受叙述系统影响）
+// 17. 执行行动 —— 核心结算（程序负责，LLM 不参与）
 // ═══════════════════════════════════════════
 function executeAction(attacker, defender, action, isBlocking) {
   const result = {
@@ -1465,7 +1683,6 @@ function executeAction(attacker, defender, action, isBlocking) {
     mishap: false,
     blocked: false,
     gainedBlocking: false,
-    logParts: [],
   };
 
   if (action.isHeal) {
@@ -1495,7 +1712,53 @@ function executeAction(attacker, defender, action, isBlocking) {
 }
 
 // ═══════════════════════════════════════════
-// UI 渲染
+// 18. 叙述生成 —— 主入口（API 优先，失败时兜底）
+// LLM 只负责"怎么说"，不改变结算数据
+// ═══════════════════════════════════════════
+async function generateNarration(attacker, defender, action, result) {
+  try {
+    const narration = await apiGenerateNarration(attacker, defender, action, result);
+    if (!narration || narration.trim().length === 0) {
+      throw new Error('LLM 返回空叙述');
+    }
+    console.log(`✅ [API] 为 "${attacker.name}" 生成了战斗叙述`);
+
+    // ---- 将 LLM 叙述包装为 HTML 日志 ----
+    // LLM 叙述是纯文本，程序在下方补充结算数据行
+    const isP1 = (attacker === battleState.p1);
+    const actorClass = isP1 ? 'hit' : 'def';
+    const targetClass = isP1 ? 'def' : 'hit';
+
+    let resultLine = '';
+    if (result.heal > 0) {
+      resultLine = `<span class="heal">恢复 ${result.heal} 点生命</span> · ${attacker.name} HP: ${Math.max(0, attacker.hp)}/${attacker.maxHp}`;
+      if (result.gainedBlocking) resultLine += ' · 🛡️防御姿态';
+    } else if (result.damage > 0) {
+      resultLine = `造成 <span class="dmg">${result.damage} 点伤害</span> · ${defender.name} HP: ${Math.max(0, defender.hp)}/${defender.maxHp}`;
+      if (result.crit) resultLine += ' · ✨暴击';
+      if (result.mishap) resultLine += ' · ⚠️失误';
+      if (result.blocked) resultLine += ' · 🛡️被格挡减半';
+      if (result.selfDamage > 0) resultLine += ` · <span class="warn">反噬 ${result.selfDamage}</span>`;
+    }
+
+    // 将 LLM 文本中的角色名用 span 着色
+    let coloredNarration = narration
+      .replace(new RegExp(attacker.name, 'g'), `<span class="${actorClass}">${attacker.name}</span>`)
+      .replace(new RegExp(defender.name, 'g'), `<span class="${targetClass}">${defender.name}</span>`);
+
+    return `
+      <div class="llm-narration">${coloredNarration}</div>
+      <div class="llm-result-data">📊 ${resultLine}</div>
+    `;
+
+  } catch (err) {
+    console.warn('⚠️  API 叙述生成失败，使用本地模板:', err.message);
+    return generateBattleNarrationLocal(attacker, defender, action, result);
+  }
+}
+
+// ═══════════════════════════════════════════
+// 19. UI 渲染
 // ═══════════════════════════════════════════
 
 function getHpClass(hp, maxHp) {
@@ -1505,6 +1768,7 @@ function getHpClass(hp, maxHp) {
   return 'low';
 }
 
+// ---- 渲染角色卡（v0.05：新增描述、创意、稳定） ----
 function renderCard(char, side) {
   const colorClass = side === 'red' ? 'red' : 'blue';
   const hpPct = Math.max(0, Math.round((char.hp / char.maxHp) * 100));
@@ -1517,9 +1781,15 @@ function renderCard(char, side) {
       }).join('') + '</div>'
     : '';
 
+  // 角色描述（LLM 生成或本地模板）
+  const descHtml = char.description
+    ? `<div class="char-desc">${char.description}</div>`
+    : '';
+
   return `
     <div class="card ${colorClass} ${deadClass}">
       <div class="name">${char.name}</div>
+      ${descHtml}
       <div class="stats">
         <div class="stat">
           <div class="label">生命值</div>
@@ -1532,6 +1802,8 @@ function renderCard(char, side) {
         </div>
         <div class="stat"><div class="label">攻击</div><div class="value">${char.atk}</div></div>
         <div class="stat"><div class="label">防御</div><div class="value">${char.def}</div></div>
+        <div class="stat"><div class="label">创意</div><div class="value">${char.creativity || '?'}</div></div>
+        <div class="stat"><div class="label">稳定</div><div class="value">${char.stability || '?'}</div></div>
         <div class="stat"><div class="label">速度</div><div class="value">${Math.floor((char.atk + char.def) / 2)}</div></div>
       </div>
       <div class="traits">
@@ -1563,9 +1835,9 @@ function addLog(html) {
 function renderActions(actions) {
   const grid = document.getElementById('actionsGrid');
   grid.innerHTML = actions.map(a => {
-    const sourceTag = a.isSkill
-      ? `<span class="act-source">🏷️ 标签技能</span>`
-      : '';
+    const sourceTag = a.isLLM
+      ? `<span class="act-source">🤖 AI 生成</span>`
+      : (a.isSkill ? `<span class="act-source">🏷️ 标签技能</span>` : '');
     return `
     <button class="action-btn ${a.riskClass}" onclick="onPlayerAction('${a.id}')" id="actBtn_${a.id}">
       <span class="act-emoji">${a.emoji}</span>
@@ -1588,7 +1860,7 @@ function updateRoundInfo() {
 }
 
 // ═══════════════════════════════════════════
-// 标签交互系统
+// 20. 标签交互系统
 // ═══════════════════════════════════════════
 
 let activeTarget = 'a';
@@ -1620,7 +1892,6 @@ function toggleTag(tagId) {
     targetArray.push({ ...tag });
   }
 
-  // 标签只更新 selectedTags 数组，不修改自由输入框
   renderAllTags();
   renderSelectedTags();
 }
@@ -1694,7 +1965,7 @@ function removeTag(tagId, target) {
 })();
 
 // ═══════════════════════════════════════════
-// 战斗流程控制
+// 21. 战斗流程控制（v0.05：接入 LLM 叙述）
 // ═══════════════════════════════════════════
 
 function checkBattleEnd() {
@@ -1745,21 +2016,35 @@ function endBattle(p1Dead, p2Dead) {
   document.getElementById('startBtn').disabled = false;
 
   updateCards();
+  hideLoading();
 }
 
-// ---- 玩家选择行动（核心回合处理，已接入叙述系统） ----
-function onPlayerAction(actionId) {
+// ---- 获取战斗日志摘要（供 LLM 上下文使用） ----
+function getLogSummary() {
+  if (battleState.logs.length === 0) return '战斗刚刚开始。';
+  // 取最近 3 条日志的纯文本摘要
+  const recent = battleState.logs.slice(-3);
+  return recent.map(log => log.replace(/<[^>]*>/g, '').slice(0, 80)).join(' | ');
+}
+
+// ---- 玩家选择行动（核心回合处理，v0.05 接入 LLM 叙述） ----
+async function onPlayerAction(actionId) {
   if (!battleState.isActive) return;
   disableActions();
 
   const action = battleState.currentActions.find(a => a.id === actionId);
   if (!action) return;
 
+  // 显示处理中状态
+  showLoading('🤖 AI 正在生成战斗叙述...');
+
   addLog(`<div class="round-title">—— 第 ${battleState.currentRound} 回合 ——</div>`);
 
-  // 红方（玩家）行动 —— 结算由 executeAction 负责，叙述由 generateBattleNarration 负责
+  // ---- 红方（玩家）行动 ----
+  // 步骤 1：程序负责结算（不依赖 LLM）
   const result1 = executeAction(battleState.p1, battleState.p2, action, battleState.p2Blocking);
 
+  // 步骤 2：应用结算结果到角色状态
   if (result1.damage > 0) {
     battleState.p2.hp = Math.max(0, battleState.p2.hp - result1.damage);
     result1.defenderHpAfter = battleState.p2.hp;
@@ -1774,10 +2059,14 @@ function onPlayerAction(actionId) {
     battleState.p1.hp = Math.max(0, battleState.p1.hp - result1.selfDamage);
   }
 
-  // 用新的叙述系统生成日志文本
-  addLog(generateBattleNarration(battleState.p1, battleState.p2, action, result1));
+  // 步骤 3：调用 LLM 生成战斗叙述（失败时用本地模板兜底）
+  const nar1 = await generateNarration(battleState.p1, battleState.p2, action, result1);
+  addLog(nar1);
   updateCards();
 
+  hideLoading();
+
+  // 检查红方是否因反噬倒下，或蓝方被击杀
   if (battleState.p2.hp <= 0) {
     addLog(`<span class="knockout">💥 ${battleState.p2.name} 被击倒了!</span>`);
     checkBattleEnd();
@@ -1789,8 +2078,12 @@ function onPlayerAction(actionId) {
     return;
   }
 
-  // 蓝方（AI）反击
-  setTimeout(() => {
+  // ---- 蓝方（AI）反击 ----
+  // AI 行动使用本地逻辑（速度快，不依赖网络）
+  // 如需 AI 也用 LLM 生成行动，可在此处调用 apiGenerateActions
+  setTimeout(async () => {
+    showLoading('🤖 AI 正在生成敌方行动叙述...');
+
     const aiAction = aiChooseAction();
     const result2 = executeAction(battleState.p2, battleState.p1, aiAction, battleState.p1Blocking);
 
@@ -1808,8 +2101,11 @@ function onPlayerAction(actionId) {
       battleState.p2.hp = Math.max(0, battleState.p2.hp - result2.selfDamage);
     }
 
-    addLog(generateBattleNarration(battleState.p2, battleState.p1, aiAction, result2));
+    const nar2 = await generateNarration(battleState.p2, battleState.p1, aiAction, result2);
+    addLog(nar2);
     updateCards();
+
+    hideLoading();
 
     if (battleState.p1.hp <= 0) addLog(`<span class="knockout">💥 ${battleState.p1.name} 被击倒了!</span>`);
     if (battleState.p2.hp <= 0) addLog(`<span class="knockout">💥 ${battleState.p2.name} 因反噬倒下了!</span>`);
@@ -1819,7 +2115,8 @@ function onPlayerAction(actionId) {
   }, 700);
 }
 
-function proceedToNextRound() {
+// ---- 进入下一回合（v0.05：调用 LLM 生成行动选项） ----
+async function proceedToNextRound() {
   battleState.p1Blocking = false;
   battleState.p2Blocking = false;
   battleState.currentRound++;
@@ -1828,18 +2125,28 @@ function proceedToNextRound() {
 
   updateRoundInfo();
 
-  const actions = generateActionsForChar(battleState.p1);
+  showLoading('🤖 AI 正在生成行动选项...');
+
+  // 调用 LLM 生成玩家行动选项（失败时用本地模板兜底）
+  const actions = await generateActionsForChar(
+    battleState.p1,
+    battleState.p2,
+    battleState.currentRound,
+    getLogSummary()
+  );
   battleState.currentActions = actions;
   renderActions(actions);
+
+  hideLoading();
 
   document.getElementById('actionsArea').classList.add('show');
   document.getElementById('startBtn').disabled = true;
 }
 
 // ═══════════════════════════════════════════
-// 主入口：开始战斗
+// 22. 主入口：开始战斗（v0.05：异步 LLM 角色生成）
 // ═══════════════════════════════════════════
-function startBattle() {
+async function startBattle() {
   const p1kw = document.getElementById('p1Input').value.trim();
   const p2kw = document.getElementById('p2Input').value.trim();
 
@@ -1848,42 +2155,71 @@ function startBattle() {
     return;
   }
 
-  const p1 = generateCharacter(p1kw, selectedTagsA);
-  const p2 = generateCharacter(p2kw, selectedTagsB);
-
-  battleState = {
-    p1: { ...p1 },
-    p2: { ...p2 },
-    currentRound: 1,
-    maxRounds: 5,
-    logs: [],
-    isActive: true,
-    p1Blocking: false,
-    p2Blocking: false,
-    currentActions: [],
-  };
-
-  const arena = document.getElementById('arena');
-  arena.classList.add('show');
-  document.getElementById('logPanel').innerHTML = '<h3>📜 战斗日志</h3>';
-
-  const resultEl = document.getElementById('result');
-  resultEl.className = 'result';
-  resultEl.textContent = '';
-
-  updateCards();
-  updateRoundInfo();
-
-  const actions = generateActionsForChar(battleState.p1);
-  battleState.currentActions = actions;
-  renderActions(actions);
-  document.getElementById('actionsArea').classList.add('show');
-
   const startBtn = document.getElementById('startBtn');
-  startBtn.textContent = '战斗中...';
+  startBtn.textContent = 'AI 生成中...';
   startBtn.disabled = true;
 
-  arena.scrollIntoView({ behavior: 'smooth' });
+  showLoading('🤖 AI 正在生成角色卡...');
+
+  try {
+    // ---- 并发调用 LLM 生成双方角色（失败时自动兜底本地模板） ----
+    const [p1, p2] = await Promise.all([
+      generateCharacter(p1kw, selectedTagsA),
+      generateCharacter(p2kw, selectedTagsB),
+    ]);
+
+    battleState = {
+      p1: { ...p1 },
+      p2: { ...p2 },
+      currentRound: 1,
+      maxRounds: 5,
+      logs: [],
+      isActive: true,
+      p1Blocking: false,
+      p2Blocking: false,
+      currentActions: [],
+    };
+
+    const arena = document.getElementById('arena');
+    arena.classList.add('show');
+    document.getElementById('logPanel').innerHTML = '<h3>📜 战斗日志</h3>';
+
+    const resultEl = document.getElementById('result');
+    resultEl.className = 'result';
+    resultEl.textContent = '';
+
+    updateCards();
+    updateRoundInfo();
+
+    // ---- 调用 LLM 生成首回合行动选项 ----
+    hideLoading();
+    showLoading('🤖 AI 正在生成行动选项...');
+
+    const actions = await generateActionsForChar(
+      battleState.p1,
+      battleState.p2,
+      1,
+      '战斗刚刚开始。'
+    );
+    battleState.currentActions = actions;
+    renderActions(actions);
+    document.getElementById('actionsArea').classList.add('show');
+
+    hideLoading();
+
+    startBtn.textContent = '战斗中...';
+    startBtn.disabled = true;
+
+    arena.scrollIntoView({ behavior: 'smooth' });
+
+  } catch (err) {
+    // 如果角色生成也全部失败，显示错误但不崩溃
+    console.error('角色生成完全失败:', err);
+    hideLoading();
+    startBtn.textContent = '开始斗蛐蛐';
+    startBtn.disabled = false;
+    alert('角色生成失败，请检查后端是否启动: ' + err.message);
+  }
 }
 </script>
 </body>
